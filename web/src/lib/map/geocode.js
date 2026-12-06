@@ -192,8 +192,8 @@ async function fetchCandidates(query, near, layers = null) {
   let url = `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=${FETCH_LIMIT}&lang=en`;
   if (layers) url += layers.map((layer) => `&layer=${layer}`).join("");
   if (
-    typeof near.lat !== "number" || !Number.isFinite(near.lat) || lat < -90 || lat > 90 ||
-    typeof near.lng !== "number" || !Number.isFinite(near.lng) || lng < -180 || lng > 180 ||
+    typeof near.lat !== "number" || !Number.isFinite(near.lat) || near.lat < -90 || near.lat > 90 ||
+    typeof near.lng !== "number" || !Number.isFinite(near.lng) || near.lng < -180 || near.lng > 180 ||
     typeof near.zoom !== "number" || !Number.isFinite(near.zoom)
   ) {
     throw new Error("invalid location data");
@@ -440,6 +440,54 @@ function rerank(nearby, plain, query, near) {
     .map((x) => x.f);
 }
 
+async function retryCityName(query, candidates) {
+    const wanted = normalize(query.split(",")[0]);
+
+    const hasExact = candidates.some((f) => {
+        const p = f.properties || {};
+        return isPlace(p) && exactName(p, wanted);
+    });
+
+    if (hasExact || !wanted.endsWith(" city") || wanted.length <= 8) {
+        return candidates;
+    }
+
+    const shorter = query.split(",")[0].replace(/\s*city\s*$/i, "");
+
+    const cityMatches = (await fetchCandidates(shorter, null)).filter((f) => {
+        const p = f.properties || {};
+        return p.type === "city" && normalize(p.name) === normalize(shorter);
+    });
+
+    return mergeFeatures(cityMatches, candidates);
+}
+
+async function retryBigPlace(query, candidates) {
+    const wanted = normalize(query.split(",")[0]);
+
+    const hasNotableExact = candidates.some((f) => {
+        const p = f.properties || {};
+        return isPlace(p) && !isSmallPlace(p) && exactName(p, wanted);
+    });
+
+    if (hasNotableExact || !wanted) {
+        return candidates;
+    }
+
+    try {
+        const bigPlaces = (await fetchCandidates(
+            query.split(",")[0],
+            null,
+            ["country", "state"]
+        )).filter((f) => exactName(f.properties || {}, wanted));
+
+        return mergeFeatures(bigPlaces, candidates);
+    } catch (err) {
+        console.warn(`[Map Search] Big-place retry failed for "${query}":`, err);
+        return candidates;
+    }
+}
+
 /* [AI] Purpose: What SearchBar.js calls. Looks up `text` with Photon.
  *      Does:    text (+ optional near = { lng, lat, zoom } of the map view)
  *      -> Promise of up to 5 places (see the file header), best first
@@ -488,6 +536,11 @@ export async function searchPlaces(text, near = null) {
   const plain = mergeFeatures(aliased, plainOnly);
   let features = rerank(nearby, plain, query, bias);
 
+  // moved some code into its own functions
+  features = await retryCityName(query, features);
+  features = await retryBigPlace(query, features);
+
+  /*
   const wanted = normalize(query.split(",")[0]);
   const hasExact = features.some((f) => isPlace(f.properties || {}) && exactName(f.properties, wanted));
   if (!hasExact && wanted.endsWith(" city") && wanted.length > 8) {
@@ -514,7 +567,7 @@ export async function searchPlaces(text, near = null) {
    *               macron, so "Sāmoa" counts as an exact match. Searches that
    *               already find a well-known match (Paris, Norman, Georgia) skip
    *               this, so most searches still make one request.
-   *      Written: 2026-10-07 · Claude Opus 5.5 · requested by David */
+   *      Written: 2026-10-07 · Claude Opus 5.5 · requested by David
   const hasNotableExact = features.some((f) => {
     const p = f.properties || {};
     return isPlace(p) && !isSmallPlace(p) && exactName(p, wanted);
@@ -528,6 +581,7 @@ export async function searchPlaces(text, near = null) {
       // Keep the normal results if the retry fails.
     }
   }
+  */
 
   const seen = new Set();
   const results = [];
