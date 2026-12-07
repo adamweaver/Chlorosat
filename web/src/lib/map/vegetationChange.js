@@ -5,6 +5,7 @@
  * Tests: tests/plotVegetationChange.test.js, tests/selectYearRange.test.mjs,
  * tests/plotDataChange.test.mjs. Nothing on the map uses this file yet. */
 import { NDVI_YEARS, selectYear } from "./plotGivenYear.js";
+import { isValidNdviGrid } from "./inputValidation.js";
 
 /* [AI] Purpose: Check the two years a user picks to compare, before any
  *               tiles are fetched.
@@ -23,18 +24,20 @@ export function selectYearRange(startYear, endYear, years = NDVI_YEARS) {
   return { start, end };
 }
 
-/* [AI] Purpose: Core math for the planned "vegetation change" view: how much
- *               greener or browner each pixel got between two years. The
- *               map layer that will use it is not built yet.
+/* [AI] Purpose: Core math for the "vegetation change" view: how much
+ *               greener or browner each pixel got between two years.
  *      Does:    (startNdvi, endNdvi) -> Float32Array of endNdvi - startNdvi per
  *               pixel, or null if the input is invalid. NDVI <= 0 (water,
  *               pavement) counts as 0. NaN (no data, e.g. clouds) in either
  *               year stays NaN.
  *      Context: Tested by web/tests/plotVegetationChange.test.js.
- *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam */
+ *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · CWE-20: grids are checked with isValidNdviGrid, which also rejects values outside -1 to 1 */
 export function calculateDataChange(startNdvi, endNdvi) {
-  // Both grids must be real lists of numbers of the same size.
-  if (!isNumberGrid(startNdvi) || !isNumberGrid(endNdvi)) return null;
+  // CWE-20: both grids must be lists of possible NDVI values (-1 to 1, or NaN
+  // for no data) of the same size. A value like 9 means bad data, so no
+  // change is calculated from it.
+  if (!isValidNdviGrid(startNdvi) || !isValidNdviGrid(endNdvi)) return null;
   if (startNdvi.length !== endNdvi.length) return null;
 
   const change = new Float32Array(startNdvi.length);
@@ -57,6 +60,8 @@ function floorAtZero(ndvi) {
  *               objects, arrays holding non-numbers).
  *      Does:    value -> true for a typed array (e.g. Float32Array) or a plain
  *               array whose items are all numbers.
+ *      Context: Used by plotDataChange for change values. NDVI grids get the
+ *               stricter isValidNdviGrid check (inputValidation.js).
  *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam */
 function isNumberGrid(value) {
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return true;
