@@ -17,7 +17,7 @@ nginx serves web/out/
 
 The site is static: Next.js produces plain HTML, JavaScript and CSS in
 `web/out/`, and nginx serves those files. The only server code is the small
-[feedback API](#feedback-api), which saves messages from the Feedback page.
+[feedback API](#feedback-api), which saves messages from the feedback form.
 The map does not use it.
 
 The browser contacts the external map services directly. This makes the live
@@ -148,7 +148,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md).
 ## Feedback API
 
 Chlorosat is a static site plus one small Node API behind nginx. The API
-(`server/feedback/`) saves each message from the Feedback page as one JSON
+(`server/feedback/`) saves each message from the feedback form as one JSON
 file. It has no database, no dependencies, no secrets, and makes no outgoing
 connections.
 
@@ -156,15 +156,18 @@ In the order things happen:
 
 1. The form opens as a pop-up (`app/feedback/FeedbackDialog.js`, a browser
    `<dialog>` rendered once beside the header) or on the `/feedback/` page.
-   Either way `app/feedback/FeedbackForm.js` collects a topic, a message, an optional
-   contact line and two optional questions (why the visitor uses Chlorosat and
-   how easy it is to use, 1 to 5), and sends them with `sendFeedback`
-   (`lib/feedback.js`).
-2. nginx passes `POST /api/feedback` to the API, which listens on
+   The header's Feedback link and the About page's button
+   (`app/feedback/FeedbackPopupLink.js`) open the pop-up; if it can't be
+   opened they go to the page.
+2. Either way `app/feedback/FeedbackForm.js` collects a topic, a message, an
+   optional email and two optional questions (why the visitor uses Chlorosat
+   and how easy it is to use, 1 to 5), and sends them with `sendFeedback`
+   (`lib/feedback.js`). The page the visitor was on is sent too.
+3. nginx passes `POST /api/feedback` to the API, which listens on
    `127.0.0.1` only. nginx also rate-limits the address per visitor.
-3. `server.js` applies its limits, `validate.js` checks and cleans every
+4. `server.js` applies its limits, `validate.js` checks and cleans every
    field, and `store.js` writes the file.
-4. The page shows "Thanks, we got it." only after the API answers that the
+5. The form shows "Thanks, we got it." only after the API answers that the
    message was saved.
 
 Two more addresses exist for the maintainer's monitoring:
@@ -177,8 +180,8 @@ Design choices:
 - **Input validation (CWE-20):** every field is checked on the server. The
   topic, page and reason must come from fixed lists, the message must be 5 to
   2000 characters, the ease rating must be a whole number from 1 to 5, and
-  fields that aren't expected are dropped. The page shows the
-  same limits, and a unit test fails if the two disagree.
+  fields that aren't expected are dropped. The form shows the same limits
+  and choices, and a unit test fails if the two disagree.
 - **Terminal safety (CWE-150):** control characters are stripped before
   saving, because responses are read in a terminal where escape codes could
   act.
@@ -191,8 +194,9 @@ Design choices:
   file's name.
 - **Privacy:** the visitor's IP address is used for the rate limit and is
   never saved or logged with the feedback.
-- **Reliability:** if the API can't be reached, the page says so, keeps what
-  was typed and links to the team's Google Form. Setting `FEEDBACK_MODE` to
+- **Reliability:** if the API can't be reached, the form says so, keeps what
+  was typed and links to the team's Google Form. Closing the pop-up also
+  keeps what was typed. Setting `FEEDBACK_MODE` to
   `"form"` in `lib/feedback.js` turns the whole site back to the Google Form.
 
 ## Future offline pipeline
@@ -233,7 +237,8 @@ Implemented:
 - Year, opacity and visibility controls.
 - Search, geolocation and map navigation.
 - Responsive static pages and deployment.
-- Feedback page with its own small API.
+- Feedback form (a pop-up on every page, and the `/feedback/` page) with its
+  own small API.
 
 Not implemented:
 

@@ -84,7 +84,7 @@ Ruleset `protect main` (Settings → Rules → Rulesets), no bypass list:
 - ⚠ Because those checks are required, **`ci.yml` must not use a workflow-level `paths:` filter** (CS-024). A workflow that never runs leaves the checks stuck at "Expected — Waiting" and blocks the merge. Skip per job instead (e.g. `dorny/paths-filter` + `if:`); a skipped job counts as passed.
 
 ## Feedback API (`server/feedback/`)
-The Feedback page posts to a small Node API that saves each message as a file ([ARCHITECTURE.md → Feedback API](ARCHITECTURE.md#feedback-api)).
+The feedback form (the pop-up on every page and the `/feedback/` page) posts to a small Node API that saves each message as a file ([ARCHITECTURE.md → Feedback API](ARCHITECTURE.md#feedback-api)).
 
 - **Installed and updated by hand by the maintainer (Adam).** The GitHub deploy still only copies `web/out/`; it can't install or restart anything. A change to `server/feedback/` is not live until Adam copies it to the server.
 - The files in `deploy/` for it (`chlorosat-feedback.service`, `chlorosat-feedback-limit.conf`, and the `/api/feedback` locations in `chlorosat.nginx.conf`) are copies. The live ones are kept on the server, outside the repo.
@@ -105,7 +105,7 @@ cd web && NEXT_PUBLIC_FEEDBACK_API=http://localhost:3100/api/feedback npm run de
 ## Rollback
 Re-run the deploy workflow for an older commit, or check out the old commit and run `deploy/deploy.sh` (Adam).
 
-Feedback page only: set `FEEDBACK_MODE` to `"form"` in `web/src/lib/feedback.js` and merge. The header and About page then link to the Google Form again.
+Feedback only: set `FEEDBACK_MODE` to `"form"` in `web/src/lib/feedback.js` and merge. The header and About page then link to the Google Form again, and the pop-up is no longer part of the site.
 
 ## Security
 The repo is **public** (professor's request; see [ARCHITECTURE.md → Decisions](ARCHITECTURE.md#decisions)). Anything committed (files, history, commit messages, PR text, Actions logs) is public and effectively permanent. Rules for agents are summarized in [AGENTS.md](../AGENTS.md#security--secrets).

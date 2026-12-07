@@ -73,7 +73,7 @@ When a human later changes AI-written code, add a line: `Edited: YYYY-MM-DD · <
 | `web/src/components/map/` | Live globe components, controls, and map-specific styles. |
 | `web/src/lib/map/` | MapLibre engine, remote tiles, NDVI recoloring, water masks, caches, vegetation change math, and input checks. |
 | `web/out/` | Built site (gitignored). **This folder is what the GitHub deploy puts on the VPS.** |
-| `server/feedback/` | Small Node API (no dependencies) that saves messages from `/feedback/` as files. The site's only server code. Installed on the VPS by hand (**Adam only**); not part of the GitHub deploy. |
+| `server/feedback/` | Small Node API (no dependencies) that saves messages from the feedback form (a pop-up on every page, and `/feedback/`) as files. The site's only server code. Installed on the VPS by hand (**Adam only**); not part of the GitHub deploy. |
 | `deploy/` | nginx site config, feedback API service file + manual deploy script (server side is **Adam only**). |
 | `.github/workflows/` | `ci.yml` (lint, web tests, feedback API tests, build on every PR). `deploy.yml`: deploys every merge to `main` (runs `deploy/deploy.sh`). Logs are public. |
 | `docs/` | Principles, architecture, backlog, setup, deployment, research, sprint plans. |

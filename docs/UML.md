@@ -29,7 +29,7 @@ flowchart LR
   browser --> photon
 ```
 
-nginx serves files, and passes messages from the Feedback page to the small
+nginx serves files, and passes messages from the feedback form to the small
 feedback API on the same server. All remote-data requests and NDVI display
 processing happen in the browser.
 
@@ -41,6 +41,7 @@ classDiagram
 
   class RootLayout {
     Header
+    FeedbackDialog pop-up
     current route
     PersistentMap
   }
