@@ -35,7 +35,8 @@ import styles from "./Globe.module.css";
  *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · vegetation change view: compare state, CompareYears and ChangeLegend
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · Year, opacity, Compare years and Draw region moved into one top-left Data menu (DataMenu.js)
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · compare years picked with two dots on the Year timeline; the globe waits for the dots to rest
- *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · both legends kept in one fixed-size box that crossfades between them */
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · both legends kept in one fixed-size box that crossfades between them
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · RegionPanel gets the compared years so each region shows both */
 
 // 2026 added once NASA's Aug 13, 2026 NDVI composite and Esri's Aug 5, 2026
 // Wayback imagery were both published (checked 2026-09-29).
@@ -237,9 +238,14 @@ export default function MapApp() {
         <div className={styles.dataMenuRegion}>
           <div className={styles.dataMenuSectionTitle}>Region average</div>
           <p className={styles.dataMenuHint}>
-            Press the outline button, click the map to place three or more corners, then Finish.
+            Press the outline button and click the map to place corners, then click the first corner or Finish. Up to 5 regions; with Compare years on, each shows both years and the change.
           </p>
-          <RegionPanel engine={engine} mapYear={mapYear} onStatusChange={setRegionStatus} />
+          <RegionPanel
+            engine={engine}
+            mapYear={mapYear}
+            compare={comparing ? { start: compareStart, end: compareEnd } : null}
+            onStatusChange={setRegionStatus}
+          />
         </div>
       </DataMenu>
       <SearchBar

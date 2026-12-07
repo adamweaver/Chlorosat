@@ -1668,7 +1668,10 @@
 
 .dataMenuOpen .dataMenuBody {
   opacity: 1;
-  visibility: visible;
+  /* inherit, not visible: on other pages PersistentMap hides the whole map
+     with visibility:hidden, and an explicit "visible" here would poke
+     through it. Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
+  visibility: inherit;
   transition:
     height 0.32s cubic-bezier(0.22, 0.7, 0.25, 1),
     opacity 0.25s ease 0.06s,
@@ -1768,8 +1771,11 @@
   .dataMenuBody {
     height: auto !important; /* beats the height DataMenu.js sets */
     opacity: 1;
-    visibility: visible;
+    visibility: inherit; /* see .dataMenuOpen .dataMenuBody */
     overflow: visible;
+    /* No delayed hide here: the desktop closing delay would keep the draw
+       button showing for a moment after leaving the map page. */
+    transition: none;
   }
 
   .dataMenuSections {
@@ -1808,8 +1814,11 @@
 
 .legendFaceShown {
   opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  /* inherit, not visible: on other pages PersistentMap hides the whole map
+     with visibility:hidden, and an explicit "visible" here would poke
+     through it. Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
+  visibility: inherit;
+  pointer-events: inherit;
   transition: opacity 0.25s ease, visibility 0s;
 }
 
@@ -1850,5 +1859,145 @@
 
   :global(.credits-open) .regionPanel {
     bottom: 146px;
+  }
+}
+
+/* ---------- Several regions ---------- */
+/* [AI] Purpose: Layout for RegionPanel with more than one region: the button
+ *      row on top, then any message, then one line per region (color dot,
+ *      name, average or both compared years, change, remove button).
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+.regionPanelOpen {
+  flex-wrap: wrap;
+}
+
+.regionTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.regionToggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.regionClearAll {
+  margin-left: 4px;
+}
+
+.regionNotice {
+  width: 100%;
+  margin: 6px 0 2px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #ffd966;
+}
+
+.regionList {
+  width: 100%;
+  list-style: none;
+  margin: 8px 0 2px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.regionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #d7d9dc;
+  white-space: nowrap;
+}
+
+.regionDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.regionValue {
+  margin-left: auto;
+  font-weight: 600;
+  color: #f2f3f5;
+  font-variant-numeric: tabular-nums;
+}
+
+.regionChange {
+  min-width: 42px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.regionChangeGain {
+  color: #2fd6c4;
+}
+
+.regionChangeLoss {
+  color: #f5923e;
+}
+
+.regionChangeFlat {
+  color: #9aa0a8;
+}
+
+.regionRemove {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #9aa0a8;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.regionRemove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.regionRemove svg {
+  display: block;
+  margin: auto;
+}
+
+
+/* The region whose corners are being moved. */
+.regionRowEditing .regionValue {
+  font-weight: 400;
+  font-style: italic;
+  color: #9aa0a8;
+}
+
+/* A tip rather than a warning. */
+.regionNoticeTip {
+  color: #9aa0a8;
+}
+
+.regionRemove:hover {
+  color: #f2f3f5;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  /* Room for a list on a phone, still clear of the map buttons on the right. */
+  .regionPanelOpen {
+    max-width: min(300px, calc(100vw - 90px));
+    padding: 2px 10px 6px 2px;
+  }
+
+  .regionList,
+  .regionNotice {
+    padding-left: 8px;
   }
 }

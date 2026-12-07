@@ -33,6 +33,8 @@ const HEADER_EXTRA_WIDTH = 14 * 2 + 10 + 13 + 2;
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · smooth open/close:
  *               width and height animate between measured pixel sizes (CSS
  *               can't animate to "fit the content") */
+/* [AI] readout: the full badge text from RegionPanel ("Avg 0.50", "Change
+ *      +0.06", "3 regions"). Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
 export default function DataMenu({ summary, readout, keepOpen = false, children }) {
   const { expanded: hovered, rootRef, rootProps, toggleFromTap } = useHoverExpand();
   // Open while a keyboard user has tabbed into the menu. Mouse clicks don't
@@ -116,7 +118,7 @@ export default function DataMenu({ summary, readout, keepOpen = false, children 
         <span ref={headerContentRef} className={styles.dataMenuHeaderContent}>
           <span className={styles.dataMenuTitle}>Data</span>
           <span className={styles.dataMenuSummary}>{summary}</span>
-          {readout && <span className={styles.dataMenuReadout}>Avg {readout}</span>}
+          {readout && <span className={styles.dataMenuReadout}>{readout}</span>}
         </span>
         <svg className={styles.dataMenuChevron} width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
