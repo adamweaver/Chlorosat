@@ -2,7 +2,7 @@
  *      src/lib/map/vegetationChange.js (PlotVegetationChange, CS-061): turning
  *      vegetation change into colored pixels. Equivalence partitions
  *      (CS 3203 Activity 4-2, Chapter 9, Table 9.4):
- *        Correct:   gain, loss and no change -> teal, brown, transparent
+ *        Correct:   gain, loss and no change -> teal, orange, transparent
  *                   (4 numbers per pixel: red, green, blue, alpha).
  *        Incorrect: not a grid of numbers -> null.
  *        Boundary:  +0.1 counts as gained; -0.1 is still "about the same"
@@ -22,7 +22,7 @@ const CLEAR = [0, 0, 0, 0];
 // The 4 numbers for pixel i.
 const pixel = (pixels, i) => Array.from(pixels.slice(i * 4, i * 4 + 4));
 
-test("correct: gain is teal, loss is brown, no change is transparent", () => {
+test("correct: gain is teal, loss is orange, no change is transparent", () => {
   const pixels = plotDataChange([0.5, -0.5, 0]);
   assert.ok(pixels instanceof Uint8ClampedArray);
   assert.equal(pixels.length, 12);

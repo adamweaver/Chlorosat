@@ -3,7 +3,7 @@
 //      satellite and street basemaps, and off-screen prefetching.
 //      Does:    createChlorosatGlobe(opts) builds one MapLibre globe inside
 //      `opts.container` and returns a small imperative API (setYear,
-//      setOpacity, setVegVisible, switchBasemap, zoomIn/Out, flyTo,
+//      setOpacity, setVegVisible, setCompare, switchBasemap, zoomIn/Out, flyTo,
 //      flyToGlobe, fitToBounds, recenter, resetNorth, locate, averageNdvi,
 //      destroy, plus the raw `map`) for the React components (MapApp and
 //      its controls).
@@ -18,11 +18,13 @@
 //      Edited:  2026-10-12 · Claude Opus 5.5 · requested by Adam Weaver · comments brought up to date with the code
 //      Edited:  2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver · averageNdvi uses the tested helpers in ../region.js
 //      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · //#region markers so sections fold in VS Code (Ctrl+K Ctrl+8)
+//      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · vegetation change layer (setCompare; see "Vegetation change" below)
 //#region Setup: imports and MapLibre worker
 import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
 import { plotGivenYear } from './plotGivenYear';
+import { selectYearRange, calculateDataChange, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
 
 // [AI] The .js copy, not the .mjs original: some servers (including ours at
@@ -848,7 +850,9 @@ function vegOpacityExpr(factor) {
 }
 //#endregion
 
-export function createChlorosatGlobe({ container, onLoadingChange }) {
+// onChangeTilesFailed (optional): called when a vegetation change tile can't
+// be drawn, so the app can show a message (see the vegchange protocol).
+export function createChlorosatGlobe({ container, onLoadingChange, onChangeTilesFailed }) {
   //#region State and loading counter
   let NDVI_DATE = '2026-08-13'; // must match MapApp's default year
   let pendingTiles = 0;
@@ -858,10 +862,12 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   //#endregion
 
   //#region NDVI tile pipeline (URLs, decode, render)
-  function nativeUrl(z, x, y) {
+  // `date` defaults to the year on the slider. The vegetation change layer
+  // passes its own two dates. Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+  function nativeUrl(z, x, y, date = NDVI_DATE) {
     const xw = wrapX(x, z);
     return 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_L3_NDVI_16Day/' +
-      'default/' + NDVI_DATE + '/GoogleMapsCompatible_Level9/' + z + '/' + y + '/' + xw + '.png';
+      'default/' + date + '/GoogleMapsCompatible_Level9/' + z + '/' + y + '/' + xw + '.png';
   }
   function maskUrl(z, x, y) {
     const xw = wrapX(x, z);
@@ -926,11 +932,14 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   // each pixel's NDVI (read via NASA's legend; NaN = no data), small gaps filled.
   // If NASA's legend or the PNG format isn't what's expected, it falls back
   // to { kind: 'bitmap', bitmap } for the old color-matching path.
+  // `date` defaults to the year on the slider; it is part of the cache key so
+  // the change layer's two years don't get mixed up with it.
+  // Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · date parameter
   let rawBitmapCache = new Map();
-  async function getNdviSource(z, x, y) {
-    const key = z + '/' + x + '/' + y;
+  async function getNdviSource(z, x, y, date = NDVI_DATE) {
+    const key = date + '/' + z + '/' + x + '/' + y;
     if (rawBitmapCache.has(key)) return rawBitmapCache.get(key);
-    const p = fetchNasaTile(nativeUrl(z, x, y), 2, 350)
+    const p = fetchNasaTile(nativeUrl(z, x, y, date), 2, 350)
       .then(async (res) => {
         const buffer = await res.arrayBuffer();
         const legend = await getNdviColormap();
@@ -1511,6 +1520,90 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   });
   //#endregion
 
+  //#region Vegetation change (compare two years)
+  // --- Vegetation change (compare two years) ------------------------------
+  // The two years being compared ({ start, end } as text, from
+  // selectYearRange), or null while the normal one-year view is showing.
+  let compareRange = null;
+
+  /* [AI] Purpose: Draw one tile of the vegetation change layer: where
+   *               vegetation gained or lost greenness between two years.
+   *      Does:    (z, x, y, startYear, endYear) -> an ImageBitmap with orange
+   *               (lost), teal (gained) and see-through pixels, or null when
+   *               NASA's data for either year can't be read as NDVI numbers.
+   *               Loads both years' NDVI, then calculates the change
+   *               (calculateDataChange) and colors it (plotDataChange).
+   *      Context: The math and colors live in ./vegetationChange.js, where
+   *               they are unit tested; this function only loads and draws.
+   *               Each year's tile is downloaded once (see fetchNasaTile).
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+  async function buildChangeTileBitmap(z, x, y, startYear, endYear) {
+    const [start, end] = await Promise.all([
+      getNdviSource(z, x, y, plotGivenYear(startYear)),
+      getNdviSource(z, x, y, plotGivenYear(endYear))
+    ]);
+    // kind 'bitmap' means NASA's legend couldn't be read, so there are colors
+    // but no NDVI numbers to subtract.
+    if (start.kind !== 'ndvi' || end.kind !== 'ndvi') return null;
+
+    // Step 1: end year minus start year, per pixel (null = invalid data).
+    const change = calculateDataChange(start.vals, end.vals);
+    if (!change) return null;
+
+    // Step 2: change numbers -> orange, teal or see-through pixels.
+    const pixels = plotDataChange(change);
+    if (!pixels) return null;
+
+    // Step 3: pixels -> an image MapLibre can draw (NASA tiles are 256x256).
+    return createImageBitmap(new ImageData(pixels, 256, 256));
+  }
+
+  /* [AI] Purpose: Give MapLibre the change layer's tiles. Addresses look like
+   *               vegchange://{z}/{x}/{y}?s=2019&e=2026 (start and end year).
+   *      Does:    Reads the two years from the address and checks them with
+   *               selectYearRange (CWE-20: the address is an input too). A
+   *               tile that can't be drawn is left see-through and reported
+   *               through onChangeTilesFailed, so the rest of the map keeps
+   *               working.
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+  maplibregl.addProtocol('vegchange', async (params) => {
+    // Split "vegchange://9/118/201?s=2022&e=2026" into the tile position
+    // (z, x, y) and the two years.
+    const [path, query = ''] = params.url.replace('vegchange://', '').split('?');
+    const [z, xRaw, y] = path.split('/').map(Number);
+    const years = new URLSearchParams(query);
+    const range = selectYearRange(years.get('s'), years.get('e'));
+    if (!range) return emptyTileResponse();
+
+    // null means "couldn't draw this tile": bad data, or NASA unreachable.
+    let bitmap = null;
+    try {
+      bitmap = await buildChangeTileBitmap(z, wrapX(xRaw, z), y, range.start, range.end);
+    } catch (err) {
+      // The download failed; bitmap stays null and is handled just below.
+    }
+
+    if (!bitmap) {
+      // Reliability: tell MapApp (it shows a message) and leave this tile
+      // see-through. Nothing is thrown, so the rest of the map keeps working.
+      if (onChangeTilesFailed) onChangeTilesFailed();
+      return emptyTileResponse();
+    }
+    return { data: bitmap };
+  });
+
+  /* [AI] Purpose: Only one vegetation layer shows at a time: the change layer
+   *               while two years are compared, otherwise the one-year layer.
+   *      Does:    Sets both layers' visibility from compareRange and the
+   *               show/hide (eye) setting.
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+  function showActiveVegLayer() {
+    const comparing = compareRange !== null;
+    map.setLayoutProperty('veg', 'visibility', vegVisible && !comparing ? 'visible' : 'none');
+    map.setLayoutProperty('vegchange', 'visibility', vegVisible && comparing ? 'visible' : 'none');
+  }
+  //#endregion
+
   //#region Off-screen prefetching
   // --- Off-screen prefetching -------------------------------------------
   const PREFETCH_BUFFER_TILES = 2;
@@ -1568,6 +1661,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   // prefetch traffic doesn't compete with the tiles actually on screen -
   // the full neighbor pass runs once the map goes idle instead.
   function schedulePrefetch(velocity, { neighborZooms = true } = {}) {
+    // The one-year layer is hidden while two years are compared, so its
+    // tiles aren't downloaded ahead. Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+    if (compareRange) return;
     const generation = ++prefetchGeneration;
     const z = Math.round(map.getZoom());
     const bounds = map.getBounds();
@@ -1721,6 +1817,16 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
           minzoom: 0,
           maxzoom: 20
         },
+        // Vegetation change between two years (see "Vegetation change"
+        // above). setCompare puts the years in the address. NASA's data
+        // stops at zoom 9; MapLibre enlarges those tiles when zoomed in closer.
+        vegchange: {
+          type: 'raster',
+          tiles: ['vegchange://{z}/{x}/{y}'],
+          tileSize: 256,
+          minzoom: 0,
+          maxzoom: NATIVE_MAX_ZOOM
+        },
         // Borders and place labels over the imagery. Used to be Esri's
         // World_Boundaries_and_Places raster overlay, but its text is baked
         // into the tile images - David wanted states abbreviated when
@@ -1739,6 +1845,12 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
             'raster-opacity': vegOpacityExpr(vegOpacityFactor),
             'raster-saturation': ['interpolate', ['linear'], ['zoom'], 9, 0, 14, 0.3],
             'raster-contrast': ['interpolate', ['linear'], ['zoom'], 9, 0, 14, 0.25],
+            'raster-fade-duration': 0
+          } },
+        // Hidden until setCompare turns it on. One flat opacity (the slider's
+        // value) at every zoom, so the colors match the change legend.
+        { id: 'vegchange', type: 'raster', source: 'vegchange', layout: { visibility: 'none' }, paint: {
+            'raster-opacity': vegOpacityFactor,
             'raster-fade-duration': 0
           } },
         ...REF_LAYERS
@@ -2173,14 +2285,35 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     // Average NDVI inside a finished outline. See averageNdvi above.
     averageNdvi,
 
+    // Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · opacity and show/hide also apply to the change layer
     setOpacity(factor) {
       vegOpacityFactor = factor;
       map.setPaintProperty('veg', 'raster-opacity', vegOpacityExpr(factor));
+      map.setPaintProperty('vegchange', 'raster-opacity', factor);
     },
 
     setVegVisible(visible) {
       vegVisible = visible;
-      map.setLayoutProperty('veg', 'visibility', visible ? 'visible' : 'none');
+      showActiveVegLayer();
+    },
+
+    /* [AI] Purpose: Switch between the normal one-year view and the
+     *               vegetation change view.
+     *      Does:    (startYear, endYear) -> two offered years with the start
+     *               before the end (checked by selectYearRange) show the
+     *               change layer for that pair in place of the one-year
+     *               layer. Anything else, including no years at all, goes
+     *               back to the one-year layer.
+     *      Context: Called by MapApp. The year slider, opacity and show/hide
+     *               settings are kept while comparing.
+     *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+    setCompare(startYear, endYear) {
+      compareRange = selectYearRange(startYear, endYear);
+      if (compareRange) {
+        const years = '?s=' + compareRange.start + '&e=' + compareRange.end;
+        map.getSource('vegchange').setTiles(['vegchange://{z}/{x}/{y}' + years]);
+      }
+      showActiveVegLayer();
     },
 
     switchBasemap(mode) {
