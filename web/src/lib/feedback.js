@@ -1,13 +1,135 @@
-/* [AI] Purpose: One place for the address of the team's feedback form.
- *      Does:    Exports FEEDBACK_FORM_URL, used by the header's "Feedback"
- *               link (components/Header.js) and the "Tell us what you think"
- *               section of the About page (app/about/page.js). While it's an
- *               empty string, both stay hidden, so the site never shows a
- *               broken link.
- *      Context: Chlorosat is a static site with no server code, so feedback
- *               goes to an outside form (a Google Form owned by the team;
- *               answers collect in a Google Sheet). Paste the form's public
- *               "Send" link here, e.g. https://forms.gle/... It is not a
- *               secret: anyone can see it on the site.
- *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+/* [AI] Purpose: Everything the site needs to know about feedback, in one
+ *               place: where it goes, its limits, and how it is sent.
+ *      Does:    Exports the settings below plus three small functions:
+ *               feedbackHref (the header's link), pageFromQuery (which page
+ *               the visitor came from) and sendFeedback (posts the form).
+ *      Context: Used by components/Header.js, app/about/page.js and
+ *               app/feedback/. The API that receives feedback is in
+ *               server/feedback/ (see docs/ARCHITECTURE.md). Nothing here is
+ *               a secret: anyone can see it on the site.
+ *               Tests: tests/feedback.test.mjs.
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
+ *               site's own /feedback/ page ("native" mode); the Google Form
+ *               stays as the fallback and as "form" mode */
+
+// "native": the Feedback link opens our own /feedback/ page, which posts to
+//           the API in server/feedback/.
+// "form":   the Feedback link opens the Google Form in a new tab, as before.
+// Rollback: change this one word to "form" and merge.
+export const FEEDBACK_MODE = "native";
+
+// Where the feedback page posts to. On the live site nginx passes this
+// address to the API. For local development, set NEXT_PUBLIC_FEEDBACK_API
+// (see docs/DEPLOYMENT.md).
+export const FEEDBACK_API = process.env.NEXT_PUBLIC_FEEDBACK_API || "/api/feedback";
+
+// The team's Google Form. Used in "form" mode, and offered as a second way
+// to reach us when the API can't be reached. While it's an empty string,
+// links to it stay hidden, so the site never shows a broken link.
 export const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdGSJN4p3csyC7F2rqFOrKfWu1nMeA64WBFtt2ZoTdHzu-weA/viewform?usp=publish-editor";
+
+// These limits, topics and pages must match server/feedback/validate.js: the
+// page shows them, the API enforces them. tests/feedback.test.mjs fails if
+// the two files disagree.
+export const MESSAGE_MIN = 5;
+export const MESSAGE_MAX = 2000;
+export const CONTACT_MAX = 200;
+export const FEEDBACK_TOPICS = [
+  { value: "other", label: "General comment" },
+  { value: "bug", label: "Something is broken" },
+  { value: "confusing", label: "Something is confusing" },
+  { value: "idea", label: "An idea or request" },
+];
+export const FEEDBACK_PAGES = ["/", "/map/", "/about/", "/feedback/"];
+export const FEEDBACK_PATH = "/feedback/";
+
+// What the visitor is told when sending fails.
+export const TOO_MANY_MESSAGE = "Too many messages, try again in a few minutes.";
+export const COULD_NOT_SEND_MESSAGE = "Couldn't send right now.";
+// Give up on a request that hasn't been answered after this long.
+const SEND_TIMEOUT_MS = 15000;
+
+/* [AI] Purpose: Build the header's Feedback link so the feedback page knows
+ *               which page the visitor was on.
+ *      Does:    currentPath ("/about" or "/about/") -> "/feedback/?from=/about/".
+ *               From the feedback page itself, or a path that isn't one of
+ *               ours, it is just "/feedback/".
+ *      Context: The browser's own "referrer" can't be used for this: moving
+ *               between pages inside the site doesn't update it.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+export function feedbackHref(currentPath) {
+  const page = withTrailingSlash(currentPath);
+  if (page === FEEDBACK_PATH || !FEEDBACK_PAGES.includes(page)) return FEEDBACK_PATH;
+  return FEEDBACK_PATH + "?from=" + page;
+}
+
+/* [AI] Purpose: Read which page the visitor came from, for the team.
+ *      Does:    search (the "?from=/about/" part of the address) -> one of
+ *               FEEDBACK_PAGES. Anything else gives "/feedback/".
+ *      Context: CWE-20: the address bar is input a visitor can type into, so
+ *               only a value from our own list is passed on. The API checks
+ *               it again.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+export function pageFromQuery(search) {
+  const from = new URLSearchParams(search || "").get("from");
+  return FEEDBACK_PAGES.includes(from) ? from : FEEDBACK_PATH;
+}
+
+/* [AI] Purpose: Send one feedback form to the API and say how it went.
+ *      Does:    (fields, fetchFn) -> { ok: true } when it was saved, or
+ *               { ok: false, message, offerForm } with a sentence to show.
+ *               offerForm is true when the problem is on our side, so the
+ *               page can also point to the Google Form. Never throws.
+ *               fields: { topic, message, contact, page, website }.
+ *      Context: fetchFn is the browser's fetch; tests pass a fake one, so
+ *               they need no network. A 400 answer carries the API's own
+ *               message (for example, "Please write at least 5 characters.").
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+export async function sendFeedback(fields, fetchFn = fetch) {
+  let response;
+  try {
+    response = await fetchFn(FEEDBACK_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+  } catch {
+    // No connection, or no answer in time.
+    return { ok: false, message: COULD_NOT_SEND_MESSAGE, offerForm: true };
+  }
+
+  // 201: saved. 204: the API quietly dropped a spam post; nothing to report.
+  if (response.status === 201 || response.status === 204) return { ok: true };
+  if (response.status === 400) {
+    return { ok: false, message: await errorMessageFrom(response), offerForm: false };
+  }
+  if (response.status === 429) {
+    return { ok: false, message: TOO_MANY_MESSAGE, offerForm: false };
+  }
+  // Anything else (404, 5xx): the API is missing or broken.
+  return { ok: false, message: COULD_NOT_SEND_MESSAGE, offerForm: true };
+}
+
+/* [AI] Purpose: Get the sentence the API sent with a 400 answer.
+ *      Does:    response -> its { "error": "..." } text, or the general
+ *               "Couldn't send right now." if the answer isn't what we expect.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+async function errorMessageFrom(response) {
+  try {
+    const data = await response.json();
+    if (typeof data.error === "string" && data.error !== "") return data.error.slice(0, 200);
+  } catch {
+    // Not JSON: fall through to the general message.
+  }
+  return COULD_NOT_SEND_MESSAGE;
+}
+
+/* [AI] Purpose: Treat "/about" and "/about/" as the same page.
+ *      Does:    path -> the path ending in "/" ("" and "/" both give "/").
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+function withTrailingSlash(path) {
+  const text = String(path || "/");
+  return text.endsWith("/") ? text : text + "/";
+}
