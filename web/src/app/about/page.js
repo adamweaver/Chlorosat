@@ -1,4 +1,5 @@
 import styles from "./About.module.css";
+import { FEEDBACK_FORM_URL } from "@/lib/feedback";
 
 export const metadata = { title: "About · Chlorosat" };
 
@@ -117,6 +118,30 @@ export default function About() {
             </li>
           </ul>
 
+          {/* [AI] Feedback section: links to the team's form (lib/feedback.js);
+               hidden until the form address is set.
+               Written: 2026-12-06 · Claude Opus 5.5 · requested by David */}
+          {FEEDBACK_FORM_URL && (
+            <>
+              <h2>Tell us what you think</h2>
+              <p>
+                Found something wrong, confusing or missing? We read every
+                response. It takes about a minute and you don&apos;t need an
+                account.
+              </p>
+              <p>
+                <a
+                  className={styles.feedbackButton}
+                  href={FEEDBACK_FORM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Send feedback
+                </a>
+              </p>
+            </>
+          )}
+
           <h2>Your privacy</h2>
           <p>
             There are no accounts and nothing to sign in to. Your recent
@@ -125,6 +150,8 @@ export default function About() {
             your browser to move the map; Chlorosat doesn&apos;t send it
             anywhere or store it. What you type in the search box is sent to
             Photon, the search service, to find places.
+            {FEEDBACK_FORM_URL &&
+              " If you send feedback, your answers go to the team through Google Forms; only share what you're comfortable with."}
           </p>
 
           <h2>Where the data comes from</h2>

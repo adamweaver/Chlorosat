@@ -17,6 +17,8 @@
 //      Ported:  2026-09-30 · Claude Opus 5.5 (for David) · from chlorosat-map-demo app/lib/chlorosatGlobeEngine.js
 //      Edited:  2026-10-12 · Claude Opus 5.5 · requested by Adam Weaver · comments brought up to date with the code
 //      Edited:  2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver · averageNdvi uses the tested helpers in ../region.js
+//      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · //#region markers so sections fold in VS Code (Ctrl+K Ctrl+8)
+//#region Setup: imports and MapLibre worker
 import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
@@ -30,7 +32,9 @@ import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../reg
 if (typeof maplibregl.setWorkerUrl === 'function') {
   maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.js');
 }
+//#endregion
 
+//#region Vegetation colors and detail texture
 const NATIVE_MAX_ZOOM = 9;
 
 function lerp3(a, b, t) {
@@ -149,7 +153,9 @@ function buildNoiseGrid(x, y, octaves) {
   }
   return grid;
 }
+//#endregion
 
+//#region Tile math: x wrapping and south pole cutoff
 function wrapX(x, z) {
   const n = Math.pow(2, z);
   return ((x % n) + n) % n;
@@ -174,7 +180,9 @@ function southPolarCutoffRow(y, z) {
   const row = Math.ceil(SOUTH_POLAR_CUTOFF_MERC_Y * worldPx - y * 256);
   return Math.max(0, Math.min(256, row));
 }
+//#endregion
 
+//#region Fetching, NASA tile cache and scratch canvas
 // [AI] Load-time pass (David asked to optimize load times): a 4xx - e.g. a
 //      404 for a tile GIBS simply has no data for - will never succeed on a
 //      retry, but this used to wait out both 350ms retry delays anyway
@@ -293,7 +301,9 @@ function boundedSet(cache, key, value, limit) {
   cache.set(key, value);
 }
 const RAW_CACHE_LIMIT = 256;
+//#endregion
 
+//#region NDVI decoding (NASA colormap to exact values)
 // [AI] Exact NDVI decoding. David found Manhattan (and dense city blocks
 //      generally) showing no vegetation data at all. The cause was in how
 //      NASA draws this layer, not in the app's water masking: NASA's legend
@@ -411,7 +421,9 @@ async function decodeIndexedPng(buffer) {
   for (let i = 0; i + 2 < plte.length; i += 3) palette.push(plte[i] + ',' + plte[i + 1] + ',' + plte[i + 2]);
   return { width, height, idx, palette };
 }
+//#endregion
 
+//#region Land mask and gap filling
 // [AI] "No vegetation" only on substantial land. Tiny mangrove islets and
 //      thin spits (Florida Bay, the Everglades coast) have no usable NASA
 //      reading - their pixels are mostly water - so calling them "no
@@ -519,7 +531,9 @@ function fillNdviGaps(vals, size, passes) {
   }
   return vals;
 }
+//#endregion
 
+//#region Vector water parsing (OpenFreeMap tiles)
 // [AI] Exact shorelines. David saw the vegetation layer bleed a little onto
 //      rivers and coasts when zoomed in (e.g. the Hudson and East River along
 //      Manhattan). NASA's land/water map is a ~300 m grid, so its edges are
@@ -634,7 +648,9 @@ function parseMvtWater(bytes) {
   }
   return result;
 }
+//#endregion
 
+//#region Satellite imagery: Esri key and Wayback by year
 // Satellite tiles go through the esrisat:// protocol below rather than
 // straight to Esri, so gaps in Esri's close-up coverage can be filled in.
 const ESRI_IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
@@ -701,7 +717,9 @@ function getWaybackReleases() {
 const BASEMAPS = {
   satellite: ['esrisat://{z}/{x}/{y}']
 };
+//#endregion
 
+//#region Map view style (OpenFreeMap layers) and veg opacity
 // [AI] "Map" view drawn from OpenFreeMap's vector tiles instead of
 //      OpenStreetMap's pre-rendered image tiles. David wanted a map with no
 //      names or borders baked in: these layers are just shapes (land, forest,
@@ -828,14 +846,18 @@ function vegOpacityExpr(factor) {
   }
   return stops;
 }
+//#endregion
 
 export function createChlorosatGlobe({ container, onLoadingChange }) {
+  //#region State and loading counter
   let NDVI_DATE = '2026-08-13'; // must match MapApp's default year
   let pendingTiles = 0;
   const notifyLoading = () => onLoadingChange && onLoadingChange(pendingTiles);
   function tileStarted() { pendingTiles++; notifyLoading(); }
   function tileFinished() { pendingTiles = Math.max(0, pendingTiles - 1); notifyLoading(); }
+  //#endregion
 
+  //#region NDVI tile pipeline (URLs, decode, render)
   function nativeUrl(z, x, y) {
     const xw = wrapX(x, z);
     return 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_L3_NDVI_16Day/' +
@@ -1042,7 +1064,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     }
     return out;
   }
+  //#endregion
 
+  //#region Water masks (NASA mask, water color, vector water)
   const maskBitmapCache = new Map();
   async function getRawMaskBitmap(z, x, y) {
     const key = z + '/' + x + '/' + y;
@@ -1216,7 +1240,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     }
     return mask;
   }
+  //#endregion
 
+  //#region Tile caches and vegetation tile builder
   // Holds finished tiles as ready-to-upload ImageBitmaps (see
   // buildVegTileBitmap). Each is ~256KB decoded vs. the ~30KB PNGs this used
   // to hold, so the cap is lower than the old 600.
@@ -1333,7 +1359,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     recolorImageData(imgData, x, y, z, stage, null);
     return createImageBitmap(imgData);
   }
+  //#endregion
 
+  //#region Satellite tiles (Esri, placeholders, parent fallback)
   // [AI] David found that zooming far into remote areas like the Amazon
   //      turned the map into gray "Map data not yet available" squares.
   //      Esri's close-up imagery has gaps there, and instead of an error it
@@ -1432,7 +1460,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   function satelliteTiles() {
     return USE_WAYBACK_BY_YEAR ? [BASEMAPS.satellite[0] + '?y=' + satYear] : BASEMAPS.satellite;
   }
+  //#endregion
 
+  //#region Tile protocols (esrisat://, veg://)
   maplibregl.addProtocol('esrisat', async (params) => {
     const [path, query = ''] = params.url.replace('esrisat://', '').split('?');
     const [z, xRaw, y] = path.split('/').map(Number);
@@ -1479,7 +1509,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
       tileFinished();
     }
   });
+  //#endregion
 
+  //#region Off-screen prefetching
   // --- Off-screen prefetching -------------------------------------------
   const PREFETCH_BUFFER_TILES = 2;
   const PREFETCH_CONCURRENCY = 3;
@@ -1583,7 +1615,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     lastMovePrefetchAt = now;
     schedulePrefetch({ lng: velLng, lat: velLat }, { neighborZooms: false });
   }
+  //#endregion
 
+  //#region Location marker hiding behind the globe
   let vegOpacityFactor = 1.0;
   // Tracks the "find my location" marker so a repeat click moves the same
   // pin instead of stacking a new one on top each time.
@@ -1623,7 +1657,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     const angle = greatCircleAngleDeg(center.lng, center.lat, lng, lat);
     userLocationMarker.getElement().style.display = angle > 90 ? 'none' : '';
   }
+  //#endregion
 
+  //#region Map creation (home zoom, style, sky)
   // [AI] Starting ("home") zoom. 2.1 is David's chosen desktop size, but on
   //      a phone it opened the globe far wider than the screen. At 2.1 the
   //      globe renders ~640px across, and its size doubles per zoom level,
@@ -1721,7 +1757,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     zoom: initialZoom
   });
   registerCityDot(map);
+  //#endregion
 
+  //#region Attribution and imagery credit
   // compact:true doesn't reliably collapse this into MapLibre's small "(i)"
   // toggle in this version - it was rendering as a permanently-open, full-
   // width bar. Rather than fight that, compact is off here and the whole
@@ -1832,7 +1870,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     creditTimer = setTimeout(updateImageryCredit, 350);
   }
   map.on('moveend', scheduleCreditUpdate);
+  //#endregion
 
+  //#region Resizing and map event wiring
   // [AI] Smooth resizing. David found the globe stuttering while dragging the
   //      window's edge. Measured: the page redrew ~140 times a second, but
   //      MapLibre's built-in watcher only resized the globe ~16 times a
@@ -1863,7 +1903,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
   // time during flyTo()'s own animation frames too, not just user-driven
   // panning.
   map.on('render', updateUserLocationMarkerVisibility);
+  //#endregion
 
+  //#region Find my location
   /* [AI] Purpose: Show "you are here" honestly when the position is rough.
    *      Does:    showUserLocation puts the blue dot at the position plus a
    *               light-blue circle as big as the browser's stated accuracy
@@ -1996,7 +2038,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     );
     refineTimer = setTimeout(stopRefiningLocation, REFINE_LOCATION_MS);
   }
+  //#endregion
 
+  //#region Average NDVI inside an outline
   /* [AI] Purpose: Average the vegetation health inside a finished outline.
    *      Does:    Samples NASA's decoded NDVI (the same numbers the globe
    *               recolors) for the current year. Pixel centers inside the
@@ -2104,7 +2148,9 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
     if (!stats) return null;
     return { ...stats, year: NDVI_DATE.slice(0, 4) };
   }
+  //#endregion
 
+  //#region Public API (returned to MapApp)
   return {
     map,
 
@@ -2345,4 +2391,5 @@ export function createChlorosatGlobe({ container, onLoadingChange }) {
       map.remove();
     }
   };
+  //#endregion
 }

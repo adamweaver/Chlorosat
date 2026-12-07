@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation"; 
 import styles from "./Header.module.css";
+import { FEEDBACK_FORM_URL } from "@/lib/feedback";
 
 /* [AI] Purpose: Site header shown on every page (branding + navigation).
  *      Does:    Full-width black bar in normal flow: logo + name (home) on the left,
@@ -12,7 +13,9 @@ import styles from "./Header.module.css";
  *      Edited:  2026-09-23 · Claude Opus 5.5 (for Lucas) · glass pill with logo
  *      Edited:  2026-09-23 · Grok 4.7 · full-width black bar; dropped the floating pill
  *      Edited:  2026-09-23 · Claude Opus 5.5 (for Lucas) · CSS module
- *      Edited:  2026-09-24 · Claude Opus 5.5 (for Adam) · Map link -> /map/; home (/) marks no link (CS-038) */
+ *      Edited:  2026-09-24 · Claude Opus 5.5 (for Adam) · Map link -> /map/; home (/) marks no link (CS-038)
+ *      Edited:  2026-12-06 · Claude Opus 5.5 (for David) · "Feedback" link to the team's form (lib/feedback.js),
+ *               opens in a new tab so the map stays open; hidden until the form address is set */
 export default function Header() {
   const path = (usePathname() || "/").replace(/\/$/, "") || "/"; // "/about/" and "/about" are the same page.
   const onMap = path === "/map";
@@ -32,6 +35,16 @@ export default function Header() {
           <Link href="/about/" aria-current={onAbout ? "page" : undefined}>
             About
           </Link>
+          {FEEDBACK_FORM_URL && (
+            <a
+              href={FEEDBACK_FORM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Feedback (opens a form in a new tab)"
+            >
+              Feedback
+            </a>
+          )}
         </nav>
       </div>
     </header>

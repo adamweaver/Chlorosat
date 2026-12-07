@@ -79,3 +79,26 @@
     font-size: 26px;
   }
 }
+
+/* [AI] "Send feedback" button in the "Tell us what you think" section: a
+ *      brand-green pill that opens the team's form in a new tab.
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+.feedbackButton {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--brand-600);
+  color: var(--on-accent);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.feedbackButton:hover {
+  background: var(--brand-400);
+}
+
+.feedbackButton:focus-visible {
+  outline: 2px solid var(--brand-200);
+  outline-offset: 3px;
+}
