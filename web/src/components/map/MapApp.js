@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { createChlorosatGlobe } from "@/lib/map/chlorosatGlobeEngine";
+import { NDVI_YEARS, MAX_YEAR } from "@/lib/map/plotGivenYear";
+import { validateYearRange } from "@/lib/map/inputValidation";
 
 import YearSelector from "./controls/YearSelector";
 import OpacitySlider from "./controls/OpacitySlider";
 import SearchBar from "./controls/SearchBar";
 import SideControls from "./controls/SideControls";
 import Legend from "./controls/Legend";
+import CompareYears from "./controls/CompareYears";
+import ChangeLegend from "./controls/ChangeLegend";
 import RegionPanel from "./controls/RegionPanel";
 import BaseMapToggle from "./controls/BaseMapToggle";
 import styles from "./Globe.module.css";
@@ -26,11 +30,21 @@ import styles from "./Globe.module.css";
  *      Ported:  2026-09-30 · Claude Opus 5.5 (for David) · from chlorosat-map-demo app/components/MapView.jsx
  *      Edited:  2026-10-12 · Claude Opus 5.5 · requested by Adam Weaver · comment describes the current app
  *      Edited:  2026-10-29 · Composer · requested by Lucas · pass the globe to RegionPanel so it can draw
- *      Edited:  2026-10-29 · Composer · requested by Lucas · tell RegionPanel which year the globe is showing */
+ *      Edited:  2026-10-29 · Composer · requested by Lucas · tell RegionPanel which year the globe is showing
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · vegetation change view: compare state, CompareYears and ChangeLegend */
 
 // 2026 added once NASA's Aug 13, 2026 NDVI composite and Esri's Aug 5, 2026
 // Wayback imagery were both published (checked 2026-09-29).
 const YEARS = ['2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'];
+
+// Vegetation change view. validateYearRange takes numbers; the app stores
+// years as text.
+const COMPARE_YEARS = NDVI_YEARS.map(Number);
+// The pair shown when comparison is first switched on: up to the newest year,
+// from a start year that gives a clear mix of gained and lost areas.
+const DEFAULT_COMPARE_START = '2022';
+// Shown when NASA's data for a comparison can't be loaded or read.
+const CHANGE_LOAD_MESSAGE = "Vegetation data couldn't load for these years.";
 
 export default function MapApp() {
   const mapContainerRef = useRef(null);
@@ -84,6 +98,38 @@ export default function MapApp() {
     engine && engine.setVegVisible(next);
   }
 
+  // Vegetation change view: whether it is switched on, the two years, the
+  // message for a pair that can't be compared (null when the pair is fine),
+  // and whether the globe reported that its data couldn't load.
+  const [compareOn, setCompareOn] = useState(false);
+  const [compareStart, setCompareStart] = useState(DEFAULT_COMPARE_START);
+  const [compareEnd, setCompareEnd] = useState(MAX_YEAR);
+  const [compareError, setCompareError] = useState(null);
+  const [compareFailed, setCompareFailed] = useState(false);
+  // The change layer is on the globe only for a valid pair.
+  const comparing = compareOn && compareError === null;
+
+  /* [AI] Purpose: One place that handles every change to the Compare years
+   *               control: the checkbox and both year pickers.
+   *      Does:    (on, start, end) -> saves the new state, checks the years
+   *               (CWE-20: validateYearRange), then tells the globe to draw
+   *               the change layer for a valid pair or to go back to the
+   *               one-year layer. An invalid pair draws no change map and
+   *               its message is shown beside the pickers.
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+  function changeCompare(on, start, end) {
+    const error = on ? validateYearRange(Number(start), Number(end), COMPARE_YEARS) : null;
+    setCompareOn(on);
+    setCompareStart(start);
+    setCompareEnd(end);
+    setCompareError(error);
+    setCompareFailed(false);
+    if (!engine) return;
+    if (on && error === null) engine.setCompare(start, end);
+    else engine.setCompare(null, null);
+  }
+  const compareMessage = compareError || (compareFailed ? CHANGE_LOAD_MESSAGE : null);
+
 
   // [AI] Slider pause. Swiping across the year slider used to start loading
   //      every year it passed over (a full set of NASA tiles and satellite
@@ -116,7 +162,10 @@ export default function MapApp() {
     // tiles..." badge to be removed; the engine treats that callback as
     // optional.
     const instance = createChlorosatGlobe({
-      container: mapContainerRef.current
+      container: mapContainerRef.current,
+      // Reliability: if comparison data can't load, say so beside the year
+      // pickers. The rest of the map keeps working.
+      onChangeTilesFailed: () => setCompareFailed(true)
     });
     engineRef.current = instance;
     setEngine(instance);
@@ -167,11 +216,29 @@ export default function MapApp() {
             onToggleVisible={toggleVegVisible}
             inMenu
           />
+          <div className={styles.mapMenuDivider} />
+          <CompareYears
+            years={NDVI_YEARS}
+            on={compareOn}
+            start={compareStart}
+            end={compareEnd}
+            message={compareMessage}
+            onChange={changeCompare}
+            inMenu
+          />
         </div>
       )}
+      <CompareYears
+        years={NDVI_YEARS}
+        on={compareOn}
+        start={compareStart}
+        end={compareEnd}
+        message={compareMessage}
+        onChange={changeCompare}
+      />
       <SideControls engine={engine} pushedUp={basemapHovered} />
       <RegionPanel engine={engine} mapYear={mapYear} />
-      <Legend />
+      {comparing ? <ChangeLegend start={compareStart} end={compareEnd} /> : <Legend />}
       <BaseMapToggle
         basemap={basemap}
         onChange={(mode) => {
