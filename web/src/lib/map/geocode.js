@@ -192,6 +192,7 @@ async function fetchCandidates(query, near, layers = null) {
   let url = `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=${FETCH_LIMIT}&lang=en`;
   if (layers) url += layers.map((layer) => `&layer=${layer}`).join("");
   if (
+    typeof near == null ||
     typeof near.lat !== "number" || !Number.isFinite(near.lat) || near.lat < -90 || near.lat > 90 ||
     typeof near.lng !== "number" || !Number.isFinite(near.lng) || near.lng < -180 || near.lng > 180 ||
     typeof near.zoom !== "number" || !Number.isFinite(near.zoom)
