@@ -1668,7 +1668,10 @@
 
 .dataMenuOpen .dataMenuBody {
   opacity: 1;
-  visibility: visible;
+  /* inherit, not visible: on other pages PersistentMap hides the whole map
+     with visibility:hidden, and an explicit "visible" here would poke
+     through it. Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
+  visibility: inherit;
   transition:
     height 0.32s cubic-bezier(0.22, 0.7, 0.25, 1),
     opacity 0.25s ease 0.06s,
@@ -1768,8 +1771,11 @@
   .dataMenuBody {
     height: auto !important; /* beats the height DataMenu.js sets */
     opacity: 1;
-    visibility: visible;
+    visibility: inherit; /* see .dataMenuOpen .dataMenuBody */
     overflow: visible;
+    /* No delayed hide here: the desktop closing delay would keep the draw
+       button showing for a moment after leaving the map page. */
+    transition: none;
   }
 
   .dataMenuSections {
@@ -1808,8 +1814,11 @@
 
 .legendFaceShown {
   opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+  /* inherit, not visible: on other pages PersistentMap hides the whole map
+     with visibility:hidden, and an explicit "visible" here would poke
+     through it. Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
+  visibility: inherit;
+  pointer-events: inherit;
   transition: opacity 0.25s ease, visibility 0s;
 }
 
