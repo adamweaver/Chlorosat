@@ -11,7 +11,7 @@
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateFeedback, MESSAGE_MIN, MESSAGE_MAX, CONTACT_MAX } from "../validate.js";
+import { validateFeedback, MESSAGE_MIN, MESSAGE_MAX, CONTACT_MAX, EMAIL_ERROR } from "../validate.js";
 
 const ESCAPE = "\u001b"; // the character that starts a terminal color code
 const letters = (count) => "a".repeat(count);
@@ -53,9 +53,18 @@ test("correct: only a message is needed; the rest get defaults", () => {
 });
 
 test("correct: spaces around the message and contact are trimmed", () => {
-  const result = validateFeedback({ message: "  Great map!  ", contact: "  Sam  " });
+  const result = validateFeedback({ message: "  Great map!  ", contact: "  sam@example.com  " });
   assert.equal(result.value.message, "Great map!");
-  assert.equal(result.value.contact, "Sam");
+  assert.equal(result.value.contact, "sam@example.com");
+});
+
+// [AI] 2026-12-07 · Claude Opus 5.5 · requested by David: the contact line must be an email address.
+test("incorrect: a contact line that isn't an email address is rejected", () => {
+  for (const contact of ["Sam", "sam@", "@example.com", "sam@example", "sam @example.com", "sam@@example.com", "sam@example..com"]) {
+    const result = validateFeedback({ message: "Great map!", contact });
+    assert.equal(result.ok, false, contact);
+    assert.equal(result.message, EMAIL_ERROR);
+  }
 });
 
 // ---------------------------------------------------------------- incorrect
@@ -118,8 +127,10 @@ test("boundary: message of 2000 characters is accepted, 2001 is too long", () =>
 });
 
 test("boundary: contact of 200 characters is accepted, 201 is too long", () => {
-  assert.equal(validateFeedback({ message: "Great map!", contact: letters(CONTACT_MAX) }).ok, true);
-  assert.equal(validateFeedback({ message: "Great map!", contact: letters(CONTACT_MAX + 1) }).ok, false);
+  // An email address padded to exactly the limit ("@example.com" is 12 characters).
+  const email = (length) => letters(length - 12) + "@example.com";
+  assert.equal(validateFeedback({ message: "Great map!", contact: email(CONTACT_MAX) }).ok, true);
+  assert.equal(validateFeedback({ message: "Great map!", contact: email(CONTACT_MAX + 1) }).ok, false);
 });
 
 test("boundary: ease ratings 1 and 5 are accepted, 0 and 6 are not", () => {

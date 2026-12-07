@@ -110,16 +110,39 @@ function checkChoice(value, choices, fallback, error) {
 
 /* [AI] Purpose: Check the optional contact line.
  *      Does:    value -> { value: cleaned text } ("" when nothing was sent);
- *               { error } when it isn't text or is over 200 characters.
- *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+ *               { error } when it isn't text, is over 200 characters, or
+ *               isn't an email address (isValidEmail).
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · must be an email address */
 function checkContact(value) {
   const contact = cleanContact(value);
   if (contact === null) return { error: "Contact details must be text." };
   if (contact.length > CONTACT_MAX) {
     return { error: `Contact details can be at most ${CONTACT_MAX} characters.` };
   }
+  if (contact !== "" && !isValidEmail(contact)) return { error: EMAIL_ERROR };
   return { value: contact };
 }
+
+// Also shown by the feedback page (web/src/lib/feedback.js EMAIL_ERROR).
+export const EMAIL_ERROR = "Enter an email address like name@example.com, or leave it blank.";
+
+/* [AI] Purpose: Check that the optional contact line is an email address.
+ *      Does:    text -> true for something shaped like name@example.com:
+ *               no spaces, exactly one "@", something before it, and a
+ *               domain after it with at least one dot and no empty parts
+ *               ("a@b..com" and "a@.com" fail). Empty text is false; the
+ *               caller decides that an empty contact line is fine.
+ *      Context: This checks the shape only, not that the address exists.
+ *               The same function is in web/src/lib/feedback.js and
+ *               server/feedback/validate.js (the API can't import the web
+ *               code); web/tests/feedback.test.mjs fails if the two disagree.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+export function isValidEmail(text) {
+  if (typeof text !== "string") return false;
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(text);
+}
+
 
 /* [AI] Purpose: Check the optional "how easy to use" rating.
  *      Does:    value -> { value: null } when nothing was sent, { value } for

@@ -23,6 +23,8 @@ import {
   MESSAGE_MIN,
   MESSAGE_MAX,
   CONTACT_MAX,
+  EMAIL_ERROR,
+  isValidEmail,
   TOO_MANY_MESSAGE,
   COULD_NOT_SEND_MESSAGE,
   feedbackHref,
@@ -191,4 +193,31 @@ test("edge: the page's limits, topics and pages match the API's (server/feedback
 
 test("edge: the form's first topic is the API's default", () => {
   assert.equal(FEEDBACK_TOPICS[0].value, api.DEFAULT_TOPIC);
+});
+
+// ---------------------------------------------------------------- email check
+// [AI] 2026-12-07 · Claude Opus 5.5 · requested by David
+
+test("correct: ordinary email addresses pass", () => {
+  for (const email of ["sam@example.com", "first.last+tag@mail.ou.edu", "a@b.co"]) {
+    assert.equal(isValidEmail(email), true, email);
+  }
+});
+
+test("incorrect: text that isn't an email address fails", () => {
+  for (const text of ["Sam", "sam@", "@example.com", "sam@example", "sam @example.com", "sam@@example.com", null, 42]) {
+    assert.equal(isValidEmail(text), false, String(text));
+  }
+});
+
+test("boundary: an empty domain part fails", () => {
+  for (const text of ["sam@.com", "sam@example.", "sam@example..com", ""]) {
+    assert.equal(isValidEmail(text), false, JSON.stringify(text));
+  }
+});
+
+test("edge: the page and the API judge email addresses the same way", () => {
+  const samples = ["sam@example.com", "a@b.co", "Sam", "sam@example", "sam@.com", "x y@z.com", "../evil@example.com", ""];
+  for (const text of samples) assert.equal(isValidEmail(text), api.isValidEmail(text), JSON.stringify(text));
+  assert.equal(EMAIL_ERROR, api.EMAIL_ERROR);
 });

@@ -255,7 +255,7 @@ test("edge: the file name contains none of the input (CWE-22)", async (t) => {
     message: "PWNED ../../etc/passwd",
     topic: "bug",
     page: "/about/",
-    contact: "../evil",
+    contact: "../evil@example.com", // an email address, so the post is saved
     id: "../../chosen-by-visitor",
     name: "chosen-by-visitor.json",
   });
