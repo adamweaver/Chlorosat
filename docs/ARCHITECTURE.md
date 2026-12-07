@@ -15,8 +15,10 @@ Browser ── Next.js static site ────┼─ Esri: imagery and Wayback
 nginx serves web/out/
 ```
 
-The site has no backend. Next.js produces plain HTML, JavaScript and CSS in
-`web/out/`; nginx only serves those files.
+The site is static: Next.js produces plain HTML, JavaScript and CSS in
+`web/out/`, and nginx serves those files. The only server code is the small
+[feedback API](#feedback-api), which saves messages from the Feedback page.
+The map does not use it.
 
 The browser contacts the external map services directly. This makes the live
 site independent of `pipeline/`.
@@ -28,6 +30,7 @@ site independent of `pipeline/`.
 
 - `/` is the lightweight landing page.
 - `/about/` explains the data and controls.
+- `/feedback/` is the feedback form. It posts to the feedback API.
 - `/map/` is represented by `app/map/page.js`, which intentionally returns
   `null`. The file is still required so Next.js creates the route.
 
@@ -134,9 +137,56 @@ inside the map.
 ## Static deployment
 
 `npm run build` creates `web/out/`. The deploy workflow sends only that
-folder to the VPS. The VPS does not run Node, Python or satellite processing.
+folder to the VPS; it cannot install or restart anything there. The VPS runs
+no Python or satellite processing. The only app code on it is the feedback
+API below, which the maintainer installs by hand.
 
 See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Feedback API
+
+Chlorosat is a static site plus one small Node API behind nginx. The API
+(`server/feedback/`) saves each message from the Feedback page as one JSON
+file. It has no database, no dependencies, no secrets, and makes no outgoing
+connections.
+
+In the order things happen:
+
+1. `app/feedback/FeedbackForm.js` collects a topic, a message and an optional
+   contact line, and sends them with `sendFeedback` (`lib/feedback.js`).
+2. nginx passes `POST /api/feedback` to the API, which listens on
+   `127.0.0.1` only. nginx also rate-limits the address per visitor.
+3. `server.js` applies its limits, `validate.js` checks and cleans every
+   field, and `store.js` writes the file.
+4. The page shows "Thanks, we got it." only after the API answers that the
+   message was saved.
+
+Two more addresses exist for the maintainer's monitoring:
+`/api/feedback/health` answers `ok`, and `/api/feedback/inbox` answers `empty`
+or `new: N`. Neither ever returns feedback text. The maintainer reads the
+responses on the server and passes them on to the team.
+
+Design choices:
+
+- **Input validation (CWE-20):** every field is checked on the server. The
+  topic and page must come from fixed lists, the message must be 5 to 2000
+  characters, and fields that aren't expected are dropped. The page shows the
+  same limits, and a unit test fails if the two disagree.
+- **Terminal safety (CWE-150):** control characters are stripped before
+  saving, because responses are read in a terminal where escape codes could
+  act.
+- **File names (CWE-22):** a file's name is made from the clock and random
+  bytes only, never from anything a visitor sent, and existing files are
+  never overwritten.
+- **Limits (CWE-770):** 8 KB per request, 5 posts per visitor per 10 minutes,
+  and 300 saved responses per day, on top of nginx's own rate limit.
+- **Logs (CWE-117):** nothing a visitor wrote is logged, only the saved
+  file's name.
+- **Privacy:** the visitor's IP address is used for the rate limit and is
+  never saved or logged with the feedback.
+- **Reliability:** if the API can't be reached, the page says so, keeps what
+  was typed and links to the team's Google Form. Setting `FEEDBACK_MODE` to
+  `"form"` in `lib/feedback.js` turns the whole site back to the Google Form.
 
 ## Future offline pipeline
 
@@ -176,6 +226,7 @@ Implemented:
 - Year, opacity and visibility controls.
 - Search, geolocation and map navigation.
 - Responsive static pages and deployment.
+- Feedback page with its own small API.
 
 Not implemented:
 
@@ -194,6 +245,7 @@ Not implemented:
 | Worldwide MapLibre globe | Approved by the team for the current product |
 | Browser reads NASA MODIS NDVI directly | Active |
 | Vegetation change is calculated in the browser from two NASA NDVI years | Active; plan agreed by the team in person (Dec 2026) |
+| Feedback is saved by a small Node API on the VPS, the site's only server code | Active; approved by the team and the VPS owner (Dec 2026) |
 | Satellite/Map switch changes basemap layers, not geographic bounds | Active |
 | Future offline pipeline remains in the repo but disconnected | Approved; future work |
 | Pipeline output format and website integration | Open; requires team approval |

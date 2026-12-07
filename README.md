@@ -36,7 +36,8 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 - **Compare two years:** tick **Compare years** (beside the legend; in the ☰ menu on phones) and pick a From and a To year. The globe then shows where the land **gained greenness** (teal) or **lost greenness** (orange) between the two mid-August maps, with its own legend. Changes smaller than 0.1 NDVI, water and missing data are left clear. A pair that can't be compared (same year twice, or the later year first) shows a message instead of a map.
 - **Region average:** press the draw-region (outline) button above the legend, click 3 or more points on the globe, then press **Finish** to see the average NDVI inside the outline for the year on screen. Water and missing data are left out.
 - Place search with recent searches, your location, zoom, recenter and north reset.
-- Home, Map and About pages that work on phones and desktops.
+- Home, Map, About and Feedback pages that work on phones and desktops.
+- **Feedback page:** write to the team without leaving the site. Your message is saved on our server; your IP address isn't saved with it.
 - Unit tests, lint and a static build checked on every pull request; automatic deployment on every merge to `main`.
 
 ## Not implemented yet
@@ -51,7 +52,7 @@ The year slider shows **one year at a time**: changing it swaps the NASA layer a
 
 ## How the live site works
 
-The site is a Next.js **static export**: plain HTML, CSS and JavaScript in `web/out/`, served by nginx. No app code or satellite processing runs on the server. Your browser fetches all map data directly from these public services:
+The site is a Next.js **static export**: plain HTML, CSS and JavaScript in `web/out/`, served by nginx. No satellite processing runs on the server; its only app code is a small API that saves messages from the Feedback page ([how it works](docs/ARCHITECTURE.md#feedback-api)). Your browser fetches all map data directly from these public services:
 
 | Service | What the browser gets | Used for |
 |---|---|---|
@@ -123,8 +124,11 @@ It prints a `MODULE_TYPELESS_PACKAGE_JSON` warning first; that warning is harmle
 | [selectYearRange.test.mjs](web/tests/selectYearRange.test.mjs) | `selectYearRange`: which two years a comparison may use |
 | [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange` and `changeClass`: vegetation change turned into colored pixels |
 | [inputValidation.test.mjs](web/tests/inputValidation.test.mjs) | `validateYearRange` and `isValidNdviGrid`: the input checks for comparing two years ([CWE-20](https://cwe.mitre.org/data/definitions/20.html), improper input validation) |
+| [feedback.test.mjs](web/tests/feedback.test.mjs) | `feedbackHref`, `pageFromQuery` and `sendFeedback`: the Feedback page's link, the page a visitor came from, and sending the form (a fake `fetch` stands in, so no internet is used) |
 
 Each file tests correct, incorrect, boundary and edge cases (a course unit-test activity). The [backlog](docs/BACKLOG.md) lists who owns which (CS-057 to CS-061). The `*.stub.mjs` files beside them are stand-ins used to show a test failing; `npm test` skips them. GitHub runs the same tests on every pull request.
+
+The feedback API has its own tests in [server/feedback/tests/](server/feedback/tests/). From the repository's top folder, run `cd server/feedback` and then `npm test`; there is nothing to install first.
 
 **If something goes wrong**
 
@@ -180,7 +184,7 @@ Using AI tools? Follow [AGENTS.md](AGENTS.md) and tag AI-written code with its `
 
 | Path | Purpose |
 |---|---|
-| `web/src/app/` | Next.js pages (`/`, `/map/`, `/about/`) and the shared layout |
+| `web/src/app/` | Next.js pages (`/`, `/map/`, `/about/`, `/feedback/`) and the shared layout |
 | `web/src/components/map/` | The globe, its controls and map-specific styles |
 | `web/src/components/home/` | Home page art (satellite, stars) and styles |
 | `web/src/components/Header.js` | Header shown on every page |
@@ -190,8 +194,9 @@ Using AI tools? Follow [AGENTS.md](AGENTS.md) and tag AI-written code with its `
 | `web/tests/` | Unit tests, run with `npm test` (see [Run the unit tests](#run-the-unit-tests)) |
 | `web/scripts/` | Copies MapLibre's worker files into `web/public/` before `npm run dev` and `npm run build` |
 | `web/src/fonts/` | The Outfit font file and its license |
+| `server/feedback/` | Small API that saves Feedback page messages as files, with its own tests (installed on the server by Adam) |
 | `pipeline/` | Future offline processing package; not used by the site |
-| `deploy/` | nginx config and manual deploy script (server side: Adam only) |
+| `deploy/` | nginx config, feedback API service file and manual deploy script (server side: Adam only) |
 | `.github/` | CI and deploy workflows; PR and issue templates |
 | `docs/` | Architecture, UML, setup, deployment, backlog, principles; research and sprint plans |
 | `branding/` | Logo and color palette |

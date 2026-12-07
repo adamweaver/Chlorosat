@@ -37,7 +37,8 @@ property-level or street-level measurement accuracy.
 
 ### Static and low-risk hosting
 
-- The VPS serves static files only.
+- The VPS serves static files, plus one small feedback API
+  (`server/feedback/`) that the team and the VPS owner approved.
 - Satellite processing and external-data requests never run on the VPS.
 - Avoid adding a backend without team and VPS-owner approval.
 
