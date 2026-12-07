@@ -70,3 +70,12 @@
 .header a:focus-visible {
   outline-offset: -3px; /* Ring stays inside the black bar. */
 }
+
+/* [AI] Three links (Map, About, Feedback) plus the name need ~370px; on the
+ *      narrowest phones (360px) the links' side padding shrinks so they fit.
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+@media (max-width: 400px) {
+  .header nav a {
+    padding: 0 0.55rem;
+  }
+}
