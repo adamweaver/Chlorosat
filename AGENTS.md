@@ -69,12 +69,13 @@ When a human later changes AI-written code, add a line: `Edited: YYYY-MM-DD · <
 |---|---|
 | `pipeline/` | Future Python offline pipeline (uv). Only a manual local-file NDVI path works; it is not connected to the site. |
 | `pipeline/README.md` | Exact implemented and missing pipeline features. |
-| `web/` | Next.js static site: home `/`, worldwide MapLibre globe `/map/`, and About `/about/`. |
+| `web/` | Next.js static site: home `/`, worldwide MapLibre globe `/map/`, About `/about/`, and Feedback `/feedback/`. |
 | `web/src/components/map/` | Live globe components, controls, and map-specific styles. |
 | `web/src/lib/map/` | MapLibre engine, remote tiles, NDVI recoloring, water masks, caches, vegetation change math, and input checks. |
-| `web/out/` | Built site (gitignored). **This folder is what goes on the VPS.** |
-| `deploy/` | nginx site config + manual deploy script (server side is **Adam only**). |
-| `.github/workflows/` | `ci.yml` (lint, tests, build on every PR). `deploy.yml`: deploys every merge to `main` (runs `deploy/deploy.sh`). Logs are public. |
+| `web/out/` | Built site (gitignored). **This folder is what the GitHub deploy puts on the VPS.** |
+| `server/feedback/` | Small Node API (no dependencies) that saves messages from the feedback form (a pop-up on every page, and `/feedback/`) as files. The site's only server code. Installed on the VPS by hand (**Adam only**); not part of the GitHub deploy. |
+| `deploy/` | nginx site config, feedback API service file + manual deploy script (server side is **Adam only**). |
+| `.github/workflows/` | `ci.yml` (lint, web tests, feedback API tests, build on every PR). `deploy.yml`: deploys every merge to `main` (runs `deploy/deploy.sh`). Logs are public. |
 | `docs/` | Principles, architecture, backlog, setup, deployment, research, sprint plans. |
 | `branding/` | Logo + color palette. |
 
@@ -91,12 +92,15 @@ npm run dev                       # local dev server (http://localhost:3000)
 npm run lint                      # lint
 npm test                          # unit tests (web/tests/)
 npm run build                     # static build -> web/out/
+
+# Feedback API
+cd server/feedback && npm test    # tests (nothing to install)
 ```
 
 ## Conventions
 - Branches: `feature/<name>`, `fix/<name>`, `docs/<name>`. PR into `main`, 1+ review, CI must pass (enforced by a ruleset on `main`: no direct pushes, no force pushes).
 - Commits: short and clear (`Add NDVI calculation`), not `added stuff`.
 - **Never commit raw satellite data** (`pipeline/data/`). No pipeline output is currently part of the website.
-- The site is a static export: pages are built once at build time. No API routes, and nothing that needs a running server (the VPS only serves files).
+- The site is a static export: pages are built once at build time. No Next.js API routes. The only server code is the feedback API in `server/feedback/`; don't add anything else that needs a running server without team and VPS-owner approval.
 - **The VPS is Adam's personal server** (it also hosts his personal site). Only Adam does server-side work: VPS, nginx, DNS/domain, HTTPS, deploy keys, GitHub settings/secrets. Never tell teammates to run commands on the VPS. Draft changes in the repo (`deploy/`, `docs/DEPLOYMENT.md`) for Adam to review and apply.
 - Keep branding restrained: see [PRINCIPLES](docs/PRINCIPLES.md#accessible-and-restrained-design).

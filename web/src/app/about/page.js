@@ -1,5 +1,6 @@
 import styles from "./About.module.css";
-import { FEEDBACK_FORM_URL } from "@/lib/feedback";
+import FeedbackPopupLink from "@/app/feedback/FeedbackPopupLink";
+import { FEEDBACK_MODE, FEEDBACK_FORM_URL } from "@/lib/feedback";
 
 export const metadata = { title: "About · Chlorosat" };
 
@@ -14,8 +15,13 @@ export const metadata = { title: "About · Chlorosat" };
  *      Edited:  2026-10-07 · Claude Opus 5.5 (for David) · rewritten to match the current globe: no-data areas,
  *               compass, approximate location, smarter search, privacy, limits
  *      Edited:  2026-10-12 · GPT-5.6 Sol · requested by Lucas · state current feature limits
- *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · Compare years: intro, how to use it, what its colors mean */
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · Compare years: intro, how to use it, what its colors mean
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" goes to the site's own
+ *               /feedback/ page; the privacy text says where feedback is saved
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" opens the pop-up */
 export default function About() {
+  // "native": our own /feedback/ page. "form": the Google Form (lib/feedback.js).
+  const nativeFeedback = FEEDBACK_MODE === "native";
   return (
     <main className={`${styles.aboutPage} dark-scrollbar`}>
       <div className={styles.aboutWrap}>
@@ -130,10 +136,13 @@ export default function About() {
             </li>
           </ul>
 
-          {/* [AI] Feedback section: links to the team's form (lib/feedback.js);
-               hidden until the form address is set.
-               Written: 2026-12-06 · Claude Opus 5.5 · requested by David */}
-          {FEEDBACK_FORM_URL && (
+          {/* [AI] Feedback section: a button that opens the feedback pop-up, or goes to the
+               team's Google Form in "form" mode (hidden then until the
+               form's address is set).
+               Written: 2026-12-06 · Claude Opus 5.5 · requested by David
+               Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · native mode
+               Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · pop-up (FeedbackPopupLink) */}
+          {(nativeFeedback || FEEDBACK_FORM_URL) && (
             <>
               <h2>Tell us what you think</h2>
               <p>
@@ -142,14 +151,18 @@ export default function About() {
                 account.
               </p>
               <p>
-                <a
-                  className={styles.feedbackButton}
-                  href={FEEDBACK_FORM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Send feedback
-                </a>
+                {nativeFeedback ? (
+                  <FeedbackPopupLink className={styles.feedbackButton}>Send feedback</FeedbackPopupLink>
+                ) : (
+                  <a
+                    className={styles.feedbackButton}
+                    href={FEEDBACK_FORM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Send feedback
+                  </a>
+                )}
               </p>
             </>
           )}
@@ -162,7 +175,9 @@ export default function About() {
             your browser to move the map; Chlorosat doesn&apos;t send it
             anywhere or store it. What you type in the search box is sent to
             Photon, the search service, to find places.
-            {FEEDBACK_FORM_URL &&
+            {nativeFeedback &&
+              " If you send feedback, your message is saved on our server and the team reads it. We don't save your IP address with your feedback. Only add contact details if you want a reply."}
+            {!nativeFeedback && FEEDBACK_FORM_URL &&
               " If you send feedback, your answers go to the team through Google Forms; only share what you're comfortable with."}
           </p>
 
