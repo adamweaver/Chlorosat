@@ -127,8 +127,150 @@
   font-weight: 600;
 }
 
+/* [AI] Every year label reserves the width of its bold version (an invisible,
+ *      zero-height bold copy from data-label), so a label turning bold when
+ *      selected doesn't nudge its neighbours sideways. YearSelector.js sets
+ *      data-label. Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
+.yearLabels > span {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.yearLabels > span::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
 .yearLabelDisabled {
   color: #565a61;
+}
+
+/* [AI] Compare years on the timeline: two dots (From and To) joined by a
+ *      green bar, replacing the single Year dot (YearSelector.js range
+ *      mode). Two range inputs share one track; only their dots take
+ *      pointer events, so each dot can be dragged on its own. The bar spans
+ *      the dots' centers: a dot's center sits 9px (half its 18px width) in
+ *      from either end of the track at the first and last year.
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+.yearPanelHeaderValueRange {
+  left: 78px;
+}
+
+/* One fixed 26px slot holds either timeline, with its 4px track 14px down
+   (where the single slider always sat), so switching between one dot and
+   two moves nothing. The 18px dots overhang the track the same way. */
+.yearTrack {
+  position: relative;
+  height: 26px;
+}
+
+.yearTrack .yearSlider {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  display: block;
+  margin: 0;
+}
+
+.yearRange {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+/* The grey track, same as .yearSlider's. */
+.yearRange::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.yearRangeFill {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: #2e9e63;
+  left: calc(9px + var(--from) * (100% - 18px));
+  width: calc((var(--to) - var(--from)) * (100% - 18px));
+  transition: left 0.12s ease, width 0.12s ease;
+}
+
+.yearRangeInput {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  outline: none;
+  pointer-events: none;
+}
+
+.yearRangeInput::-webkit-slider-runnable-track {
+  height: 18px;
+  background: transparent;
+}
+
+.yearRangeInput::-moz-range-track {
+  background: transparent;
+}
+
+.yearRangeInput::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2e9e63;
+  cursor: grab;
+}
+
+.yearRangeInput::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2e9e63;
+  cursor: grab;
+}
+
+.yearRangeInput:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(168, 224, 190, 0.55);
+}
+
+.yearRangeInput:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px rgba(168, 224, 190, 0.55);
+}
+
+/* Years between the two dots. */
+.yearLabelInRange {
+  color: #d7d9dc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yearRangeFill {
+    transition: none;
+  }
 }
 
 /* ---------- Opacity control ---------- */
@@ -1257,25 +1399,69 @@
   padding: 12px 14px;
 }
 
+/* [AI] Compare years as a switch with the label on the left, matching the
+ *      section headings (Year, opacity) instead of a browser checkbox. Still
+ *      a real checkbox underneath, so keyboard and screen readers work.
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David */
 .compareToggle {
   display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  user-select: none;
 }
 
 .compareToggle input {
-  width: 16px;
-  height: 16px;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
   margin: 0;
-  accent-color: #56c27f;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.compareToggle input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #d7d9dc;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.compareToggle input:checked {
+  background: #2e9e63;
+  border-color: #56c27f;
+}
+
+.compareToggle input:checked::before {
+  transform: translateX(14px);
+  background: #ffffff;
+}
+
+.compareToggle input:focus-visible {
+  outline: 2px solid #a8e0be;
+  outline-offset: 2px;
 }
 
 .compareYears {
-  display: flex;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   margin-top: 10px;
 }
 
@@ -1291,13 +1477,30 @@
 .comparePicker select {
   /* color-scheme: dark makes the browser draw the open list dark too. */
   color-scheme: dark;
-  padding: 3px 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding: 6px 28px 6px 10px;
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
   color: #f2f3f5;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
+  /* Our own chevron (same as the menu's) in place of the browser's arrow. */
+  background: rgba(255, 255, 255, 0.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%239aa0a8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.comparePicker select:hover {
+  border-color: rgba(86, 194, 127, 0.6);
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.comparePicker select:focus-visible {
+  outline: 2px solid #a8e0be;
+  outline-offset: 1px;
 }
 
 /* A rejected pair of years, or data that couldn't load. */
@@ -1353,5 +1556,299 @@
 
   .changeLegendRows {
     gap: 4px;
+  }
+}
+
+/* ---------- Data menu (top left) ---------- */
+/* [AI] Purpose: One "Data" dropdown in the top-left corner (DataMenu.js)
+ *      holding Year, Vegetation layer opacity, Compare years and the Draw
+ *      region tool, instead of four separate floating panels.
+ *      Does:    Collapsed it is a single row. Hovered, it widens to 320px and
+ *      the sections slide down and fade in. DataMenu.js sets the width in
+ *      pixels for both states, because CSS can't animate to "fit the
+ *      content". Closing waits 0.12s, so brushing past the edge doesn't snap
+ *      it shut, and coming back in that time just reopens it. The sections
+ *      keep a fixed 320px width, so nothing rewraps while the panel grows.
+ *      Taller than the map? The sections scroll inside it. The Draw region
+ *      tool is laid out inline here on desktop; on phones everything in this
+ *      menu is hidden except that tool, which keeps its usual floating spot
+ *      above the legend (phones use the three-bar menu for the rest).
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · smooth open/close */
+.dataMenu {
+  composes: panel;
+  top: 16px;
+  left: 16px;
+  width: max-content;
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Closing: wait a moment, then ease shut. */
+  transition: width 0.32s cubic-bezier(0.22, 0.7, 0.25, 1) 0.12s;
+}
+
+.dataMenuOpen {
+  width: 320px;
+  /* Opening: start right away. */
+  transition-delay: 0s;
+}
+
+.dataMenuHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  color: #f2f3f5;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dataMenuHeaderContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dataMenuTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dataMenuSummary {
+  font-size: 14px;
+  color: #9aa0a8;
+}
+
+.dataMenuReadout {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(86, 194, 127, 0.16);
+  color: #a8e0be;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dataMenuChevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #9aa0a8;
+  transition: transform 0.32s cubic-bezier(0.22, 0.7, 0.25, 1) 0.12s;
+}
+
+.dataMenuOpen .dataMenuChevron {
+  transform: rotate(180deg);
+  transition-delay: 0s;
+}
+
+/* Slides open: DataMenu.js sets the height in pixels (0 when closed, the
+   sections' measured height when open) and this animates it. Hidden, not
+   removed, while closed, so a region being drawn survives; visibility
+   switches off only after the closing animation, which also keeps Tab from
+   landing on hidden controls. Taller than the map? It scrolls. */
+.dataMenuBody {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    height 0.32s cubic-bezier(0.22, 0.7, 0.25, 1) 0.12s,
+    opacity 0.2s ease 0.12s,
+    visibility 0s linear 0.44s;
+}
+
+.dataMenuOpen .dataMenuBody {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    height 0.32s cubic-bezier(0.22, 0.7, 0.25, 1),
+    opacity 0.25s ease 0.06s,
+    visibility 0s;
+}
+
+.dataMenuBodyScroll {
+  overflow-y: auto;
+}
+
+.dataMenuSections {
+  box-sizing: border-box;
+  width: 318px; /* 320px less the panel's border */
+  padding: 2px 14px 14px;
+}
+
+.dataMenuDivider {
+  margin: 12px 0;
+}
+
+.dataMenuSectionTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dataMenuHint {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #9aa0a8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dataMenu,
+  .dataMenuChevron,
+  .dataMenuBody,
+  .dataMenuOpen .dataMenuBody {
+    transition: none;
+  }
+
+  /* No slide means no "slide finished" event for DataMenu.js to wait on. */
+  .dataMenuOpen .dataMenuBody {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 641px) and (min-height: 501px) {
+  /* The Draw region tool as a row in the menu instead of a floating circle. */
+  .dataMenuRegion .regionPanel {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: none;
+    padding: 0;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dataMenuRegion .regionToggle {
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  /* Phones: the menu box itself disappears (the three-bar menu holds Year,
+     opacity and Compare years). Only the Draw region button is left, and with
+     the box static and unfiltered it is positioned against the map exactly
+     as before (a backdrop-filter would make the box its anchor instead).
+     !important beats the pixel width DataMenu.js sets on the element. */
+  .dataMenu {
+    position: static;
+    width: auto !important;
+    max-height: none;
+    overflow: visible;
+    background: none;
+    border: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dataMenuHeader,
+  .dataMenuSections > :not(.dataMenuRegion),
+  .dataMenuSectionTitle,
+  .dataMenuHint {
+    display: none;
+  }
+
+  .dataMenuBody {
+    height: auto !important; /* beats the height DataMenu.js sets */
+    opacity: 1;
+    visibility: visible;
+    overflow: visible;
+  }
+
+  .dataMenuSections {
+    width: auto;
+    padding: 0;
+  }
+}
+
+/* ---------- Legend box (normal and change legends) ---------- */
+/* [AI] Purpose: Keep the legend the same size whether it shows vegetation
+ *      (Legend.js) or change between two years (ChangeLegend.js).
+ *      Does:    MapApp renders both into .legendStack, one on top of the
+ *      other in a single grid cell. The cell takes the size of the bigger
+ *      legend and each panel stretches to fill it, so the box never resizes;
+ *      the one not in use fades out. The panels' own corner position is
+ *      switched off here, since the stack is what sits in the corner (on
+ *      phones the stack also takes over the compact legend's spot and its
+ *      move up while the full credits are open).
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+.legendStack {
+  position: absolute;
+  z-index: 1000;
+  left: 16px;
+  bottom: 16px;
+  display: grid;
+}
+
+.legendFace {
+  grid-area: 1 / 1;
+  display: grid;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.legendFaceShown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, visibility 0s;
+}
+
+.legendFace .legendPanel {
+  position: static;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legendFace,
+  .legendFaceShown {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  .legendStack {
+    left: 12px;
+    bottom: 24px;
+    transition: bottom 0.15s ease;
+  }
+
+  :global(.credits-open) .legendStack {
+    bottom: 40px;
+  }
+
+  /* One width for both: the change legend's, which needs it to keep each
+     row on one line. */
+  .legendFace .legendPanel {
+    width: 180px;
+  }
+
+  /* The shared box is ~94px tall (the change legend's three rows), taller
+     than the compact legend alone, so the Draw region button moves up to
+     keep its 12px gap above it: 24px + 94px + 12px. */
+  .regionPanel {
+    bottom: 130px;
+  }
+
+  :global(.credits-open) .regionPanel {
+    bottom: 146px;
   }
 }
