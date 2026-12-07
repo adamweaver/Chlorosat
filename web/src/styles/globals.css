@@ -283,13 +283,16 @@ button.glass {
  *      Edge and Safari; Firefox only understands scrollbar-color, set in the
  *      @supports block (setting it for Chrome too would make Chrome ignore the
  *      rules below and bring back Windows' arrow buttons).
- *      Written: 2026-09-29 · Claude Opus 5.5 · requested by David */
+ *      Written: 2026-09-29 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · a rounder,
+ *               pill-shaped thumb like the browser's own dark scrollbar in
+ *               the feedback message box (it was squared off on one side) */
 .dark-scrollbar::-webkit-scrollbar {
   width: 18px;
 }
 
 /* The 18px-wide bar is mostly transparent border (see the thumb below), so
-   the visible thumb is 6px wide and sits 8px in from the window edge rather
+   the visible thumb is 8px wide and sits 5px in from the window edge rather
    than touching it; the track margins keep it off the top and bottom too. */
 .dark-scrollbar::-webkit-scrollbar-track {
   background: transparent;
@@ -300,12 +303,18 @@ button.glass {
   display: none;
 }
 
+/* Fully round ends. The rounding is measured on the outer 18px box, and the
+   5px transparent sides take that much off it sideways, but nothing off it
+   up and down. So the radius is 9px across (9 - 5 = 4px left on the visible
+   part) and 4px up and down: 4px each way on the visible 8px is a perfect
+   half circle at the top and bottom. Equal sides keep both halves the same. */
 .dark-scrollbar::-webkit-scrollbar-thumb {
   background: #4a4e56;
-  border-radius: 8px;
+  border-radius: 9px / 4px;
   border: solid transparent;
-  border-width: 0 8px 0 4px;
+  border-width: 0 5px;
   background-clip: padding-box;
+  min-height: 40px;
 }
 
 .dark-scrollbar::-webkit-scrollbar-thumb:hover {

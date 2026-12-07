@@ -15,7 +15,12 @@
  *               stays as the fallback and as "form" mode
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
  *               form also opens as a pop-up: shared wording, FEEDBACK_DIALOG_ID
- *               and pageFromPath */
+ *               and pageFromPath
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · the 1 to 5
+ *               scale's numbers stand alone, with "Very difficult" and "Very
+ *               easy" at its two ends (EASE_ENDS)
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · isValidEmail and
+ *               EMAIL_ERROR: the contact line must be an email address */
 
 // "native": the Feedback link opens our own /feedback/ page, which posts to
 //           the API in server/feedback/.
@@ -39,6 +44,9 @@ export const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdGSJ
 export const MESSAGE_MIN = 5;
 export const MESSAGE_MAX = 2000;
 export const CONTACT_MAX = 200;
+// Shown under the email box, and sent back by the API, when the contact line
+// isn't an email address. Must match server/feedback/validate.js.
+export const EMAIL_ERROR = "Enter an email address like name@example.com, or leave it blank.";
 export const FEEDBACK_TOPICS = [
   { value: "other", label: "General comment" },
   { value: "bug", label: "Something is broken" },
@@ -52,12 +60,16 @@ export const FEEDBACK_REASONS = [
   { value: "informed", label: "Being informed" },
   { value: "interested", label: "Just interested" },
 ];
+// Shown as "Very difficult  1 2 3 4 5  Very easy". ariaLabel is what a
+// screen reader reads for the two end choices, since the words at the ends
+// are only there to look at.
+export const EASE_ENDS = ["Very difficult", "Very easy"];
 export const EASE_OPTIONS = [
-  { value: 1, label: "1 (Very difficult)" },
+  { value: 1, label: "1", ariaLabel: "1, very difficult" },
   { value: 2, label: "2" },
   { value: 3, label: "3" },
   { value: 4, label: "4" },
-  { value: 5, label: "5 (Very easy)" },
+  { value: 5, label: "5", ariaLabel: "5, very easy" },
 ];
 export const FEEDBACK_PAGES = ["/", "/map/", "/about/", "/feedback/"];
 export const FEEDBACK_PATH = "/feedback/";
@@ -76,6 +88,22 @@ export const TOO_MANY_MESSAGE = "Too many messages, try again in a few minutes."
 export const COULD_NOT_SEND_MESSAGE = "Couldn't send right now.";
 // Give up on a request that hasn't been answered after this long.
 const SEND_TIMEOUT_MS = 15000;
+
+/* [AI] Purpose: Check that the optional contact line is an email address.
+ *      Does:    text -> true for something shaped like name@example.com:
+ *               no spaces, exactly one "@", something before it, and a
+ *               domain after it with at least one dot and no empty parts
+ *               ("a@b..com" and "a@.com" fail). Empty text is false; the
+ *               caller decides that an empty contact line is fine.
+ *      Context: This checks the shape only, not that the address exists.
+ *               The same function is in web/src/lib/feedback.js and
+ *               server/feedback/validate.js (the API can't import the web
+ *               code); web/tests/feedback.test.mjs fails if the two disagree.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+export function isValidEmail(text) {
+  if (typeof text !== "string") return false;
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(text);
+}
 
 /* [AI] Purpose: Build the header's Feedback link so the feedback page knows
  *               which page the visitor was on.

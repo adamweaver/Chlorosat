@@ -7,10 +7,13 @@ import {
   FEEDBACK_TOPICS,
   FEEDBACK_REASONS,
   EASE_OPTIONS,
+  EASE_ENDS,
   FEEDBACK_FORM_URL,
   MESSAGE_MIN,
   MESSAGE_MAX,
   CONTACT_MAX,
+  EMAIL_ERROR,
+  isValidEmail,
   pageFromQuery,
   sendFeedback,
 } from "@/lib/feedback";
@@ -37,7 +40,15 @@ import {
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · can
  *               also be shown in the pop-up (FeedbackDialog.js), which passes
  *               page (the page the visitor is on), onSent and onClose. The
- *               /feedback/ page passes nothing. */
+ *               /feedback/ page passes nothing.
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · the "how
+ *               easy" scale is always shown, not only after the first
+ *               optional question is answered; "Very difficult" and "Very
+ *               easy" sit at its two ends
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · the email box only
+ *               takes an email address: a note appears under it once it
+ *               loses focus with something else in it, and Send won't send
+ *               until it's fixed or emptied (the API checks again) */
 export default function FeedbackForm({ page = null, onSent = null, onClose = null }) {
   // The form can be on a page twice (the /feedback/ page and the pop-up), so
   // the ids inside it start with a text React makes unique for each copy.
@@ -45,6 +56,12 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
   const [topic, setTopic] = useState(FEEDBACK_TOPICS[0].value);
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
+  // Whether to show the email note yet: not while someone is still typing
+  // the address for the first time, only once they've left the box (or
+  // pressed Send).
+  const [contactChecked, setContactChecked] = useState(false);
+  const contactRef = useRef(null);
+  const contactBad = contact.trim() !== "" && !isValidEmail(contact.trim());
   const [reason, setReason] = useState(""); // "" = not answered
   const [ease, setEase] = useState(null); // null = not answered
   const [website, setWebsite] = useState("");
@@ -55,6 +72,11 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
   async function handleSubmit(event) {
     event.preventDefault();
     if (sending) return; // a second press while the first is still on its way
+    if (contactBad) {
+      setContactChecked(true);
+      contactRef.current.focus();
+      return;
+    }
     setStatus("sending");
     setError(null);
     // The pop-up says which page it is on. The /feedback/ page reads it from
@@ -68,13 +90,6 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
       setError(result);
       setStatus("error");
     }
-  }
-
-  // The rating question is only shown while the first question has an
-  // answer, so taking that answer back takes the rating back too.
-  function clearReason() {
-    setReason("");
-    setEase(null);
   }
 
   if (status === "sent") return <SentMessage onClose={onClose} />;
@@ -110,14 +125,25 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
       <label className={styles.field}>
         Email (optional, for potential feedback responses)
         <input
+          ref={contactRef}
+          // type="text" with inputMode="email" (the email keyboard on phones):
+          // type="email" would add the browser's own pop-up check, worded
+          // differently from the note below and laxer ("a@b" passes it).
           type="text"
           name="contact"
           autoComplete="email"
+          inputMode="email"
           maxLength={CONTACT_MAX}
           value={contact}
           onChange={(e) => setContact(e.target.value)}
+          onBlur={() => setContactChecked(true)}
+          aria-invalid={contactChecked && contactBad ? true : undefined}
+          aria-describedby={contactChecked && contactBad ? `${formId}-contact-error` : undefined}
         />
       </label>
+      {contactChecked && contactBad && (
+        <p id={`${formId}-contact-error`} className={styles.fieldError}>{EMAIL_ERROR}</p>
+      )}
 
       <ChoiceList
         id={`${formId}-reason`}
@@ -126,21 +152,18 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
         options={FEEDBACK_REASONS}
         value={reason}
         onChange={setReason}
-        onClear={reason !== "" ? clearReason : null}
+        onClear={reason !== "" ? () => setReason("") : null}
       />
-      {/* The second question only appears once the first has an answer. */}
-      {reason !== "" && (
-        <ChoiceList
-          id={`${formId}-ease`}
-          legend="How easy do you find Chlorosat to use? (optional)"
-          name="ease"
-          options={EASE_OPTIONS}
-          value={ease}
-          onChange={setEase}
-          onClear={ease !== null ? () => setEase(null) : null}
-          inRow
-        />
-      )}
+      <ChoiceList
+        id={`${formId}-ease`}
+        legend="How easy do you find Chlorosat to use? (optional)"
+        name="ease"
+        options={EASE_OPTIONS}
+        value={ease}
+        onChange={setEase}
+        onClear={ease !== null ? () => setEase(null) : null}
+        ends={EASE_ENDS}
+      />
 
       <HiddenSpamField value={website} onChange={setWebsite} />
 
@@ -171,8 +194,13 @@ export default function FeedbackForm({ page = null, onSent = null, onClose = nul
  *               word "Clear" isn't read out as part of the question.
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver ·
- *               added the "Clear" button (onClear); id comes from the form */
-function ChoiceList({ id, legend, name, options, value, onChange, onClear = null, inRow = false }) {
+ *               added the "Clear" button (onClear); id comes from the form
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · ends: two
+ *               words for the left and right ends of a scale ("Very
+ *               difficult", "Very easy"), shown beside the first and last
+ *               choice (under them on a narrow phone). An option's ariaLabel,
+ *               if it has one, is what a screen reader reads for it. */
+function ChoiceList({ id, legend, name, options, value, onChange, onClear = null, inRow = false, ends = null }) {
   const groupRef = useRef(null);
 
   // The "Clear" button disappears once the answer is gone. Keyboard focus
@@ -181,6 +209,21 @@ function ChoiceList({ id, legend, name, options, value, onChange, onClear = null
   function handleClear() {
     onClear();
     groupRef.current.querySelector("input").focus();
+  }
+
+  function renderChoice(option) {
+    return (
+      <label key={option.value} className={styles.choice}>
+        <input
+          type="radio"
+          name={name}
+          checked={value === option.value}
+          onChange={() => onChange(option.value)}
+          aria-label={option.ariaLabel}
+        />
+        {option.label}
+      </label>
+    );
   }
 
   return (
@@ -193,19 +236,15 @@ function ChoiceList({ id, legend, name, options, value, onChange, onClear = null
           </button>
         )}
       </legend>
-      <div className={inRow ? styles.choiceRow : styles.choiceColumn}>
-        {options.map((option) => (
-          <label key={option.value} className={styles.choice}>
-            <input
-              type="radio"
-              name={name}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
+      {ends ? (
+        <div className={styles.scale}>
+          <span className={styles.scaleLow} aria-hidden="true">{ends[0]}</span>
+          <div className={styles.scaleChoices}>{options.map(renderChoice)}</div>
+          <span className={styles.scaleHigh} aria-hidden="true">{ends[1]}</span>
+        </div>
+      ) : (
+        <div className={inRow ? styles.choiceRow : styles.choiceColumn}>{options.map(renderChoice)}</div>
+      )}
     </fieldset>
   );
 }
