@@ -150,17 +150,22 @@
   outline-offset: 2px;
 }
 
-/* "Clear these two answers": a quiet text button under the optional questions. */
+/* The gap between a question and its "Clear" button. It is on the question,
+   not the button, so a "Clear" that wraps to its own line on a phone still
+   starts at the left edge. */
+.choices legend span {
+  margin-right: 12px;
+}
+
+/* "Clear": a quiet text button right after an optional question. */
 .clear {
-  align-self: flex-start;
-  min-height: 32px;
-  margin-top: -8px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--brand-400);
   font: inherit;
   font-size: 14px;
+  font-weight: 400;
   text-decoration: underline;
   cursor: pointer;
 }

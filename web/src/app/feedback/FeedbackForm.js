@@ -31,7 +31,9 @@ import {
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
  *               topic is a list of radio buttons, not a dropdown; added the
- *               two optional questions (why you use Chlorosat, how easy it is) */
+ *               two optional questions (why you use Chlorosat, how easy it is)
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · each
+ *               optional question has its own "Clear"; new email label */
 export default function FeedbackForm() {
   const [topic, setTopic] = useState(FEEDBACK_TOPICS[0].value);
   const [message, setMessage] = useState("");
@@ -58,9 +60,9 @@ export default function FeedbackForm() {
     }
   }
 
-  // Radio buttons can't be un-picked, so the optional answers get a button
-  // that takes both of them back.
-  function clearOptionalAnswers() {
+  // The rating question is only shown while the first question has an
+  // answer, so taking that answer back takes the rating back too.
+  function clearReason() {
     setReason("");
     setEase(null);
   }
@@ -89,7 +91,7 @@ export default function FeedbackForm() {
       </p>
 
       <label className={styles.field}>
-        Email or other contact (optional, only if you&apos;d like a reply)
+        Email (optional, for potential feedback responses)
         <input
           type="text"
           name="contact"
@@ -106,22 +108,19 @@ export default function FeedbackForm() {
         options={FEEDBACK_REASONS}
         value={reason}
         onChange={setReason}
+        onClear={reason !== "" ? clearReason : null}
       />
       {/* The second question only appears once the first has an answer. */}
       {reason !== "" && (
-        <>
-          <ChoiceList
-            legend="How easy do you find Chlorosat to use? (optional)"
-            name="ease"
-            options={EASE_OPTIONS}
-            value={ease}
-            onChange={setEase}
-            inRow
-          />
-          <button type="button" className={styles.clear} onClick={clearOptionalAnswers}>
-            Clear these two answers
-          </button>
-        </>
+        <ChoiceList
+          legend="How easy do you find Chlorosat to use? (optional)"
+          name="ease"
+          options={EASE_OPTIONS}
+          value={ease}
+          onChange={setEase}
+          onClear={ease !== null ? () => setEase(null) : null}
+          inRow
+        />
       )}
 
       <HiddenSpamField value={website} onChange={setWebsite} />
@@ -139,18 +138,43 @@ export default function FeedbackForm() {
 
 /* [AI] Purpose: One pick-one question, shown as a plain list of radio
  *               buttons so every choice is visible without opening anything.
- *      Does:    (legend, name, options, value, onChange, inRow) -> a group
- *               with the question as its heading and one radio button per
- *               option ({ value, label }). Picking one calls onChange with
- *               that option's value. inRow lays short options side by side.
+ *      Does:    (legend, name, options, value, onChange, onClear, inRow) -> a
+ *               group with the question as its heading and one radio button
+ *               per option ({ value, label }). Picking one calls onChange
+ *               with that option's value. inRow lays short options side by
+ *               side. When onClear is given, a "Clear" button sits next to
+ *               the question; radio buttons can't be un-picked, so this is
+ *               how an optional answer is taken back.
  *      Context: <fieldset> and <legend> are how a browser ties a question to
  *               its radio buttons, so a screen reader reads the question
  *               with each choice. The arrow keys move between the choices.
- *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
-function ChoiceList({ legend, name, options, value, onChange, inRow = false }) {
+ *               aria-labelledby points at the question text alone, so the
+ *               word "Clear" isn't read out as part of the question.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver ·
+ *               added the "Clear" button (onClear) */
+function ChoiceList({ legend, name, options, value, onChange, onClear = null, inRow = false }) {
+  const groupRef = useRef(null);
+  const questionId = `feedback-${name}-question`;
+
+  // The "Clear" button disappears once the answer is gone. Keyboard focus
+  // would be lost with it, so it is moved to the question's first choice.
+  // (Focusing a radio button from code does not pick it.)
+  function handleClear() {
+    onClear();
+    groupRef.current.querySelector("input").focus();
+  }
+
   return (
-    <fieldset className={styles.choices}>
-      <legend>{legend}</legend>
+    <fieldset ref={groupRef} className={styles.choices} aria-labelledby={questionId}>
+      <legend>
+        <span id={questionId}>{legend}</span>
+        {onClear && (
+          <button type="button" className={styles.clear} onClick={handleClear} aria-label={`Clear: ${legend}`}>
+            Clear
+          </button>
+        )}
+      </legend>
       <div className={inRow ? styles.choiceRow : styles.choiceColumn}>
         {options.map((option) => (
           <label key={option.value} className={styles.choice}>

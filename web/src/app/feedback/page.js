@@ -30,7 +30,7 @@ export default function Feedback() {
             <p className={styles.privacyNote}>
               Your feedback will be read soon. Your IP address is not saved
               with it, and nothing that identifies you is saved unless you add
-              contact details.
+              your email.
             </p>
           </>
         ) : (
