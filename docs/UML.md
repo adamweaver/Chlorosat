@@ -61,11 +61,13 @@ classDiagram
     opacity
     vegetation visible
     basemap
+    compare years
   }
   class GlobeEngine {
     +setYear()
     +setOpacity()
     +setVegVisible()
+    +setCompare()
     +switchBasemap()
     +flyTo()
     +fitToBounds()
@@ -78,6 +80,8 @@ classDiagram
     BaseMapToggle
     SideControls
     Legend
+    CompareYears
+    ChangeLegend
   }
 
   RootLayout --> Home

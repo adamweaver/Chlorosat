@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for AI Agents
 
-Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It currently shows one selected year; comparison, statistics, visible-light detection, and pipeline-fed layers are not implemented.
+Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It shows one selected year, or the vegetation change between two selected years; statistics, visible-light detection, and pipeline-fed layers are not implemented.
 `pipeline/` is a future offline processing package and is not used by the live website. Audience: policymakers, environmental activists and scientists, homebuyers (mostly non-technical).
 Team: Group E, CS3203-001 (Adam, Carter, David, Kevin, Lucas). Students using AI **to learn**, not to replace learning.
 
@@ -71,7 +71,7 @@ When a human later changes AI-written code, add a line: `Edited: YYYY-MM-DD · <
 | `pipeline/README.md` | Exact implemented and missing pipeline features. |
 | `web/` | Next.js static site: home `/`, worldwide MapLibre globe `/map/`, and About `/about/`. |
 | `web/src/components/map/` | Live globe components, controls, and map-specific styles. |
-| `web/src/lib/map/` | MapLibre engine, remote tiles, NDVI recoloring, water masks, and caches. |
+| `web/src/lib/map/` | MapLibre engine, remote tiles, NDVI recoloring, water masks, caches, vegetation change math, and input checks. |
 | `web/out/` | Built site (gitignored). **This folder is what goes on the VPS.** |
 | `deploy/` | nginx site config + manual deploy script (server side is **Adam only**). |
 | `.github/workflows/` | `ci.yml` (lint, tests, build on every PR). `deploy.yml`: deploys every merge to `main` (runs `deploy/deploy.sh`). Logs are public. |

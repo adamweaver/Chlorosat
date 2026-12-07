@@ -35,8 +35,9 @@ site independent of `pipeline/`.
 It hides rather than unmounts the map on other routes, preserving loaded
 tiles and state when the user returns.
 
-`MapApp` owns the selected year, opacity, visibility and basemap. It creates
-one globe engine and passes its methods to the controls.
+`MapApp` owns the selected year, opacity, visibility, basemap and the
+compare-years state. It creates one globe engine and passes its methods to
+the controls.
 
 ## Globe engine
 
@@ -53,10 +54,51 @@ performs all map-specific work:
 - Fetches Esri imagery from the Wayback release closest to August 13 of the
   selected year (falls back to current imagery if Wayback is unavailable).
 - Draws the Map basemap from OpenFreeMap vector tiles.
+- Draws the vegetation change layer when two years are compared (see
+  [Vegetation change](#vegetation-change-compare-two-years)).
 - Supplies search, movement, geolocation and basemap methods to the UI.
 
 “Satellite” and “Map” are two basemap presentations on the same MapLibre
 instance. Both remain global and both can show the same NDVI overlay.
+
+## Vegetation change (compare two years)
+
+The change view shows where NDVI went up or down between two years. It is
+calculated in the browser from the same NASA tiles as the one-year view; no
+server or pipeline is involved.
+
+In the order things happen:
+
+1. `controls/CompareYears.js` shows the **Compare years** checkbox and the
+   From / To year pickers. It is display only.
+2. `MapApp.changeCompare()` keeps the state and checks the pair with
+   `validateYearRange` (`lib/map/inputValidation.js`). A bad pair shows a
+   message and draws nothing.
+3. The engine's `setCompare()` hides the one-year `veg` layer and shows the
+   `vegchange` layer. The year slider, opacity and show/hide settings are kept.
+4. For each `vegchange` tile the engine loads both years' NDVI, then
+   `calculateDataChange` subtracts them (end minus start) and `plotDataChange`
+   colors the result (both in `lib/map/vegetationChange.js`): teal for a gain
+   of 0.1 NDVI or more, orange for a loss of more than 0.1, clear otherwise.
+5. `controls/ChangeLegend.js` replaces the normal legend. It reads the same
+   color table (`CHANGE_CLASSES`) the tiles are colored with.
+
+Design choices:
+
+- **Input validation (CWE-20):** every input is checked where it enters a
+  layer. The UI checks the years (`validateYearRange`), the engine checks them
+  again (`selectYearRange`, also for the years inside a tile address), and
+  the math rejects grids that can't be NDVI (`isValidNdviGrid`: values must
+  be from -1 to 1, or NaN for no data).
+- **Reliability:** a change tile that can't be drawn is left clear and
+  reported to `MapApp`, which shows "Vegetation data couldn't load for these
+  years." Nothing is thrown, so the rest of the map keeps working. Picking the
+  pair again retries.
+- **Complexity:** the math and checks are plain functions in `lib/map/` with
+  unit tests; the engine only loads and draws; the controls only display.
+
+NDVI at or below 0 (water, pavement) counts as 0, so water shows no change.
+A pixel with no data in either year is left clear.
 
 ## Data processing and caching
 
@@ -129,6 +171,7 @@ Exact module status: [pipeline/README.md](../pipeline/README.md).
 Implemented:
 
 - Worldwide NDVI globe for one selected year.
+- Two-year comparison: gained / lost greenness with its own legend.
 - Satellite and street basemaps.
 - Year, opacity and visibility controls.
 - Search, geolocation and map navigation.
@@ -136,7 +179,6 @@ Implemented:
 
 Not implemented:
 
-- Two-year comparison or change detection.
 - Statistics.
 - Visible-light vegetation detection.
 - Method selection.
@@ -151,6 +193,7 @@ Not implemented:
 | Static Next.js export served by nginx | Active |
 | Worldwide MapLibre globe | Approved by the team for the current product |
 | Browser reads NASA MODIS NDVI directly | Active |
+| Vegetation change is calculated in the browser from two NASA NDVI years | Active; plan agreed by the team in person (Dec 2026) |
 | Satellite/Map switch changes basemap layers, not geographic bounds | Active |
 | Future offline pipeline remains in the repo but disconnected | Approved; future work |
 | Pipeline output format and website integration | Open; requires team approval |
