@@ -5,8 +5,8 @@
 Make vegetation health easy to see and understand for people who are not GIS
 experts.
 
-The current product is a worldwide viewer of NASA MODIS NDVI. It is not yet a
-comparison or statistics tool.
+The current product is a worldwide viewer of NASA MODIS NDVI. It can compare
+two years, but it is not yet a statistics tool.
 
 ## Audience
 
@@ -32,7 +32,7 @@ property-level or street-level measurement accuracy.
 - A year selection shows one mid-August composite, not an annual average.
 - Esri Wayback releases are publication snapshots; their photos may have
   been captured in other years.
-- Do not describe comparison, statistics, visible-light detection or pipeline
+- Do not describe statistics, visible-light detection or pipeline
   output as available until they are implemented.
 
 ### Static and low-risk hosting

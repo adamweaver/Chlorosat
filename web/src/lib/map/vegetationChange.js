@@ -1,10 +1,28 @@
 /* Vegetation change (PlotVegetationChange, CS-061; the view itself is CS-023):
  *   selectYearRange(start, end) -> which two years to compare
  *   calculateDataChange(startNdvi, endNdvi) -> per-pixel change
- *   plotDataChange(change) -> colored pixels for a future map layer
+ *   plotDataChange(change) -> colored pixels for the change layer
+ * Used by the globe engine's change layer (chlorosatGlobeEngine.js, "Vegetation
+ * change") and by the change legend (ChangeLegend.js). Input checks (CWE-20)
+ * are in inputValidation.js.
  * Tests: tests/plotVegetationChange.test.js, tests/selectYearRange.test.mjs,
- * tests/plotDataChange.test.mjs. Nothing on the map uses this file yet. */
+ * tests/plotDataChange.test.mjs.
+ *
+ * How the whole feature fits together, in the order things happen:
+ *   1. components/map/controls/CompareYears.js: the "Compare years" checkbox
+ *      and the From / To year pickers. Display only.
+ *   2. components/map/MapApp.js, changeCompare(): keeps the state, checks the
+ *      two years (validateYearRange, inputValidation.js) and shows a message
+ *      for a bad pair.
+ *   3. lib/map/chlorosatGlobeEngine.js, setCompare(): shows the change layer
+ *      in place of the one-year layer. Search for "Vegetation change" there.
+ *   4. Same file, the 'vegchange' tile protocol: for each map tile it loads
+ *      both years' NDVI from NASA, then calls calculateDataChange and
+ *      plotDataChange (this file) to get the tile's colored pixels.
+ *   5. components/map/controls/ChangeLegend.js: explains the colors, read
+ *      from CHANGE_CLASSES (this file). */
 import { NDVI_YEARS, selectYear } from "./plotGivenYear.js";
+import { isValidNdviGrid } from "./inputValidation.js";
 
 /* [AI] Purpose: Check the two years a user picks to compare, before any
  *               tiles are fetched.
@@ -23,18 +41,20 @@ export function selectYearRange(startYear, endYear, years = NDVI_YEARS) {
   return { start, end };
 }
 
-/* [AI] Purpose: Core math for the planned "vegetation change" view: how much
- *               greener or browner each pixel got between two years. The
- *               map layer that will use it is not built yet.
+/* [AI] Purpose: Core math for the "vegetation change" view: how much
+ *               greener or browner each pixel got between two years.
  *      Does:    (startNdvi, endNdvi) -> Float32Array of endNdvi - startNdvi per
  *               pixel, or null if the input is invalid. NDVI <= 0 (water,
  *               pavement) counts as 0. NaN (no data, e.g. clouds) in either
  *               year stays NaN.
  *      Context: Tested by web/tests/plotVegetationChange.test.js.
- *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam */
+ *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · CWE-20: grids are checked with isValidNdviGrid, which also rejects values outside -1 to 1 */
 export function calculateDataChange(startNdvi, endNdvi) {
-  // Both grids must be real lists of numbers of the same size.
-  if (!isNumberGrid(startNdvi) || !isNumberGrid(endNdvi)) return null;
+  // CWE-20: both grids must be lists of possible NDVI values (-1 to 1, or NaN
+  // for no data) of the same size. A value like 9 means bad data, so no
+  // change is calculated from it.
+  if (!isValidNdviGrid(startNdvi) || !isValidNdviGrid(endNdvi)) return null;
   if (startNdvi.length !== endNdvi.length) return null;
 
   const change = new Float32Array(startNdvi.length);
@@ -57,6 +77,8 @@ function floorAtZero(ndvi) {
  *               objects, arrays holding non-numbers).
  *      Does:    value -> true for a typed array (e.g. Float32Array) or a plain
  *               array whose items are all numbers.
+ *      Context: Used by plotDataChange for change values. NDVI grids get the
+ *               stricter isValidNdviGrid check (inputValidation.js).
  *      Written: 2026-10-14 · Claude Opus 5.5 · requested by Adam */
 function isNumberGrid(value) {
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return true;
@@ -64,13 +86,16 @@ function isNumberGrid(value) {
 }
 
 // How much NDVI has to move to count as real change, and the colors for it.
-// Same keys, threshold and colors as the pipeline's changeClasses
-// (pipeline/src/chlorosat/methods.py), so both would draw change alike.
+// Same keys, threshold and labels as the pipeline's changeClasses
+// (pipeline/src/chlorosat/methods.py). The colors are brighter versions of
+// the pipeline's brown and teal: over satellite photos the darker pair was
+// hard to tell from bare ground and forest. Orange against teal also stays
+// distinct with red-green color blindness.
 export const CHANGE_THRESHOLD = 0.1;
 export const CHANGE_CLASSES = {
-  lost: { color: [140, 81, 10], label: "Lost greenness" },    // #8c510a
-  stable: { color: null, label: "About the same" },          // not drawn
-  gained: { color: [1, 102, 94], label: "Gained greenness" }, // #01665e
+  lost: { color: [240, 127, 14], label: "Lost greenness" },    // #f07f0e
+  stable: { color: null, label: "About the same" },           // not drawn
+  gained: { color: [0, 201, 183], label: "Gained greenness" }, // #00c9b7
 };
 
 /* [AI] Purpose: First step of drawing the change view: turn change numbers
@@ -78,13 +103,13 @@ export const CHANGE_CLASSES = {
  *      Does:    change (a grid from calculateDataChange) -> Uint8ClampedArray
  *               with 4 numbers per pixel (red, green, blue, alpha), the
  *               format a canvas or map image layer takes:
- *                 change below -0.1   -> brown "lost"   (alpha 255)
+ *                 change below -0.1   -> orange "lost"  (alpha 255)
  *                 change +0.1 or more -> teal "gained"  (alpha 255)
  *                 anything between, or NaN (no data) -> transparent.
  *               Returns null if `change` isn't a grid of numbers.
- *      Context: Not on the map yet (CS-023). A legend, opacity and the tile
- *               layout are the next steps. Values come from Float32Array
- *               grids, so a change of exactly ±0.1 can land a hair either side.
+ *      Context: The globe engine draws these pixels as one map tile (CS-023).
+ *               Values come from Float32Array grids, so a change of exactly
+ *               ±0.1 can land a hair either side.
  *      Written: 2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver */
 export function plotDataChange(change, threshold = CHANGE_THRESHOLD) {
   if (!isNumberGrid(change)) return null;

@@ -33,6 +33,7 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 - **Map view:** a street map drawn by the app from OpenFreeMap vector tiles (OpenStreetMap data).
 - Place names and borders drawn by the app in both views.
 - Controls for year, vegetation visibility, opacity and view (Satellite/Map).
+- **Compare two years:** tick **Compare years** (beside the legend; in the ☰ menu on phones) and pick a From and a To year. The globe then shows where the land **gained greenness** (teal) or **lost greenness** (orange) between the two mid-August maps, with its own legend. Changes smaller than 0.1 NDVI, water and missing data are left clear. A pair that can't be compared (same year twice, or the later year first) shows a message instead of a map.
 - **Region average:** press the draw-region (outline) button above the legend, click 3 or more points on the globe, then press **Finish** to see the average NDVI inside the outline for the year on screen. Water and missing data are left out.
 - Place search with recent searches, your location, zoom, recenter and north reset.
 - Home, Map and About pages that work on phones and desktops.
@@ -40,14 +41,13 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 
 ## Not implemented yet
 
-- Comparing two years or showing gained/lost vegetation.
 - Statistics beyond the drawn-outline average (for example, for a searched place or ZIP code).
 - Visible-light vegetation detection, or a method selector.
 - Downloading maps or statistics.
 - Sharing the current map view by URL.
 - Using the Python pipeline on the live site.
 
-The year control shows **one year at a time**. Changing the year is not a comparison: it swaps the NASA layer and, where possible, the historical satellite imagery.
+The year slider shows **one year at a time**: changing it swaps the NASA layer and, where possible, the historical satellite imagery. To see the difference between two years, use **Compare years**.
 
 ## How the live site works
 
@@ -68,6 +68,7 @@ How the vegetation layer is made:
 2. Each pixel's NDVI value is read from NASA's published legend, then shown in Chlorosat's own color scale. Water pixels are hidden.
 3. Raw NASA tiles are kept in the browser's Cache Storage (on HTTPS or localhost), so revisits load faster. Recolored tiles are rebuilt in memory after a full refresh.
 4. If NASA can't be reached, the vegetation layer stays empty. The site never fills in made-up data.
+5. With **Compare years** on, the browser downloads the same NASA tiles for both years and subtracts them pixel by pixel (end year minus start year). If that data can't load, a message says so beside the year pickers and the rest of the map keeps working.
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the diagrams in [docs/UML.md](docs/UML.md).
 
@@ -118,9 +119,10 @@ It prints a `MODULE_TYPELESS_PACKAGE_JSON` warning first; that warning is harmle
 | [buildLabel.test.mjs](web/tests/buildLabel.test.mjs) | `buildLabel`: the text shown for each search result |
 | [buildBoundedRegions.test.mjs](web/tests/buildBoundedRegions.test.mjs) | `buildBoundedRegions`: a drawn outline needs 3 or more points with valid latitude and longitude |
 | [calculateRegionStats.test.mjs](web/tests/calculateRegionStats.test.mjs) | `calculateRegionStats`, `containsPoint` and the region `buildBoundedRegions` returns: the average the outline tool shows, whether a spot is inside an outline, and the outline's bounding box |
-| [plotVegetationChange.test.js](web/tests/plotVegetationChange.test.js) | `calculateDataChange`: vegetation change between two years (not on the map yet) |
-| [selectYearRange.test.mjs](web/tests/selectYearRange.test.mjs) | `selectYearRange`: which two years a comparison may use (not on the map yet) |
-| [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange` and `changeClass`: vegetation change turned into colored pixels (not on the map yet) |
+| [plotVegetationChange.test.js](web/tests/plotVegetationChange.test.js) | `calculateDataChange`: vegetation change between two years |
+| [selectYearRange.test.mjs](web/tests/selectYearRange.test.mjs) | `selectYearRange`: which two years a comparison may use |
+| [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange` and `changeClass`: vegetation change turned into colored pixels |
+| [inputValidation.test.mjs](web/tests/inputValidation.test.mjs) | `validateYearRange` and `isValidNdviGrid`: the input checks for comparing two years ([CWE-20](https://cwe.mitre.org/data/definitions/20.html), improper input validation) |
 
 Each file tests correct, incorrect, boundary and edge cases (a course unit-test activity). The [backlog](docs/BACKLOG.md) lists who owns which (CS-057 to CS-061). The `*.stub.mjs` files beside them are stand-ins used to show a test failing; `npm test` skips them. GitHub runs the same tests on every pull request.
 
@@ -182,7 +184,7 @@ Using AI tools? Follow [AGENTS.md](AGENTS.md) and tag AI-written code with its `
 | `web/src/components/map/` | The globe, its controls and map-specific styles |
 | `web/src/components/home/` | Home page art (satellite, stars) and styles |
 | `web/src/components/Header.js` | Header shown on every page |
-| `web/src/lib/` | MapLibre engine, remote data, colors, labels, year checks and change math (`map/`); drawn-outline math and its average (`region.js`) |
+| `web/src/lib/` | MapLibre engine, remote data, colors, labels, year checks, change math and input checks (`map/`); drawn-outline math and its average (`region.js`) |
 | `web/src/styles/` | Global design tokens, resets and MapLibre overrides |
 | `web/public/` | Static files copied into the build as-is |
 | `web/tests/` | Unit tests, run with `npm test` (see [Run the unit tests](#run-the-unit-tests)) |

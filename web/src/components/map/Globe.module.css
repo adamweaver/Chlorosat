@@ -1239,3 +1239,119 @@
     margin: 8px 0;
   }
 }
+
+/* ---------- Compare years (vegetation change) ---------- */
+/* [AI] Purpose: The "Compare years" control (CompareYears.js) and the change
+ *      legend (ChangeLegend.js) for the vegetation change view.
+ *      Does:    On desktop the control is a small panel just right of the
+ *      legend (legend: 16px + 260px wide), growing upward when switched on.
+ *      On phones it is a section of the phone menu instead, like Year and
+ *      opacity. The change legend reuses the legend's own classes; only its
+ *      row spacing and phone width are set here.
+ *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+.comparePanel {
+  composes: panel;
+  left: 300px;
+  bottom: 16px;
+  width: 200px;
+  padding: 12px 14px;
+}
+
+.compareToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.compareToggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #56c27f;
+}
+
+.compareYears {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+/* Label above its dropdown. */
+.comparePicker {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #9aa0a8;
+}
+
+.comparePicker select {
+  /* color-scheme: dark makes the browser draw the open list dark too. */
+  color-scheme: dark;
+  padding: 3px 4px;
+  font: inherit;
+  font-size: 13px;
+  color: #f2f3f5;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+}
+
+/* A rejected pair of years, or data that couldn't load. */
+.compareMessage {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #ff9a9a;
+}
+
+.compareNote {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #9aa0a8;
+}
+
+.changeLegendRows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  /* The phone menu holds this control instead (MapApp renders it there). */
+  .comparePanel {
+    display: none;
+  }
+
+  /* Keeps the menu short enough for a phone turned sideways. */
+  .menuSection .compareNote {
+    display: none;
+  }
+
+  /* With Compare years switched on the menu can be taller than a sideways
+     phone's screen. Stop 12px above the bottom of the map and scroll inside
+     instead (76px = the menu's 64px top + that 12px). */
+  .mapMenu {
+    max-height: calc(100% - 76px);
+    overflow-y: auto;
+  }
+
+  /* 16px so iOS doesn't zoom the page when a dropdown is opened. */
+  .comparePicker select {
+    font-size: 16px;
+  }
+
+  /* A little wider than the compact legend (138px) so each row stays on one
+     line; still clear of the basemap button on a 360px screen. */
+  .changeLegend {
+    width: 180px;
+  }
+
+  .changeLegendRows {
+    gap: 4px;
+  }
+}

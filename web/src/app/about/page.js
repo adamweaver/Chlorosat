@@ -13,7 +13,8 @@ export const metadata = { title: "About · Chlorosat" };
  *      Edited:  2026-09-30 · Claude Opus 5.5 (for David) · replaced placeholder with the demo's About text
  *      Edited:  2026-10-07 · Claude Opus 5.5 (for David) · rewritten to match the current globe: no-data areas,
  *               compass, approximate location, smarter search, privacy, limits
- *      Edited:  2026-10-12 · GPT-5.6 Sol · requested by Lucas · state current feature limits */
+ *      Edited:  2026-10-12 · GPT-5.6 Sol · requested by Lucas · state current feature limits
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · Compare years: intro, how to use it, what its colors mean */
 export default function About() {
   return (
     <main className={`${styles.aboutPage} dark-scrollbar`}>
@@ -23,8 +24,9 @@ export default function About() {
           <p>
             Chlorosat shows how green the land is, anywhere on Earth, on a 3D
             globe of satellite photos. Pick one year from 2019 to 2026, then
-            zoom in on any place to look closer. Chlorosat does not yet compare
-            two years or calculate regional statistics.
+            zoom in on any place to look closer. You can also compare two years
+            to see where the land got greener or less green. Chlorosat does not
+            yet calculate regional statistics.
           </p>
 
           <h2>What the colors mean</h2>
@@ -60,6 +62,15 @@ export default function About() {
               photo underneath, or hide them with the eye button.
             </li>
             <li>
+              <strong>Compare years:</strong> tick <strong>Compare
+              years</strong>, then pick a From and a To year. The map shows
+              where the land <strong>gained greenness</strong> (teal) or{' '}
+              <strong>lost greenness</strong> (orange) between those two
+              Augusts. Places that stayed about the same, water, and spots
+              with no reading are left clear. Untick it to go back to one
+              year.
+            </li>
+            <li>
               <strong>Satellite / Map:</strong> switch between satellite photos
               and a plain street map.
             </li>
@@ -87,7 +98,8 @@ export default function About() {
               for a few seconds if a better fix arrives.
             </li>
             <li>
-              <strong>On a phone:</strong> Year and opacity are in the ☰ menu
+              <strong>On a phone:</strong> Year, opacity and Compare years are
+              in the ☰ menu
               in the search bar, and tapping the ⓘ credit line at the bottom
               shows the full credits.
             </li>
@@ -196,6 +208,12 @@ export default function About() {
               <strong>Greenness, not causes:</strong> NDVI shows how much
               healthy leaf there is. It can&apos;t tell you why an area changed
               (drought, a fire, a harvest, new buildings), only that it did.
+            </li>
+            <li>
+              <strong>Comparing years:</strong> the change colors compare one
+              mid-August with another, so a single dry or rainy summer can
+              look like a big loss or gain. Only clear changes are colored;
+              small ones are left out.
             </li>
             <li>
               <strong>Photos:</strong> the satellite photos are stitched

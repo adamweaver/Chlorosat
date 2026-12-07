@@ -14,12 +14,13 @@ the row to **Done** with the PR number (`main` only takes changes through PRs).
   In sprint views (*Who's doing what* and the [sprint files](scrum/)), ⏸ marks a task that was
   **delayed**: planned for that sprint, not finished, and carried over.
 
-*Last updated 2026-10-30 (Sprint 5, day 3).*
+*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06.*
 
 ## Working now
 
 - Worldwide MapLibre globe.
 - NASA MODIS NDVI for one selected year.
+- Vegetation change between two years (gained / lost greenness) with its own legend (CS-023).
 - Satellite and street basemaps.
 - Year, opacity and visibility controls.
 - Search, geolocation, zoom, recenter and compass controls.
@@ -38,7 +39,7 @@ were met in a different form.
 |---|---|---|
 | **Bare-bones:** real NDVI on a map; site live over HTTPS; CI on every PR | Sep 30 (end of Sprint 2) | ◐ Site live with HTTPS, CI and auto-deploy (#5, #7). NDVI pipeline works on local files (#8). Real NDVI on the map arrived Oct 6 with the globe (#9). |
 | **Somewhat usable & live:** several years + year picker + legend on chlorosat.com | ~Oct 7 | ✅ Met Oct 6 (#9): 2019–2026, year slider, legend, worldwide. |
-| **v0.1:** + visible-light method, year comparison, basic stats | Oct 14 (end of Sprint 3) | ◐ Not met by Oct 14, and no new scope was recorded at the review. Since then: one basic statistic, the drawn-outline average (#21, Oct 29), and change math that isn't on the map yet (#18). Visible light not started. |
+| **v0.1:** + visible-light method, year comparison, basic stats | Oct 14 (end of Sprint 3) | ◐ Not met by Oct 14, and no new scope was recorded at the review. Since then: one basic statistic, the drawn-outline average (#21, Oct 29), and year comparison on the globe (CS-023, Dec 6). Visible light not started. |
 | **v1.0:** polished, tested, documented, fast | ~Nov 9–22 (Sprints 5–6) | ◐ In progress: [Sprint 5](scrum/sprint-5.md) is performance testing and bug fixing, Sprint 6 (Nov 11 → 25) polishing. Scope still to be agreed (CS-001). |
 
 ## Who's doing what
@@ -66,7 +67,7 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-020 | Pipeline: cloud-masked seasonal composites + multi-year `run` command | David | C | `run --region okc-norman --years 2019-2025` writes one layer + stats per year | ○ Delayed since Sprint 3. Future pipeline; stubs only |
 | CS-021 | Pipeline: yearly stats + change maps | Lucas | C | `stats.py` and `export.write_change` work, with tests on tiny hand-made arrays | ○ Delayed since Sprint 3. Future pipeline; stubs only |
 | CS-022 | Web: map controls + stats panel | Kevin | M | Year slider, opacity slider and show/hide toggle work by keyboard (visible focus; a screen reader reads the year) and at phone width; a stats panel shows numbers for the year on screen | ○ Delayed since Sprint 3. Not started |
-| CS-023 | Web: compare two years, About page, usability test | Adam | M | Picking two years shows gained/lost vegetation on the globe with its own legend; About page checked by a non-technical person; notes from 3 testers in `docs/design/usability-1.md` | ◐ Delayed since Sprint 3. Change math, year-range check and change colors written and tested (CS-061, #18, #24) but not on the globe. The About page exists (#9, #14) but hasn't been checked. Usability test not started |
+| CS-023 | Web: compare two years, About page, usability test | Adam | M | Picking two years shows gained/lost vegetation on the globe with its own legend; About page checked by a non-technical person; notes from 3 testers in `docs/design/usability-1.md` | ◐ Delayed since Sprint 3. Comparison is on the globe (Dec 6): **Compare years** control, change layer and change legend, with input checks (CWE-20, `inputValidation.js`) and a message when data can't load; uses the change math from CS-061. The About page exists (#9, #14) and explains comparison, but hasn't been checked by a non-technical person. Usability test not started |
 | CS-026 | Visible-light method: pick the index, `visible.py`, tests | Carter | C | `visible.py` works and `test_visible.py` has real, passing tests (not skipped); index choice approved by the team; 3–5 real spots where it disagrees with NDVI written up | ◐ Delayed since Sprint 3. Research done (#6): VARI proposed. Implementation not started |
 | CS-031 | Statistics for a place or area (e.g. neighborhood / ZIP) | | S | Picking a place shows simple vegetation numbers for it | ○ A drawn outline shows an average (CS-042); picking a place shows nothing yet |
 | CS-032 | Shareable link | | S | The URL holds year, view and location; opening the link restores them | ○ |
@@ -78,7 +79,7 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-042 | Stats for a user-drawn area | Lucas | C | The team's OK for averaging in the browser is recorded (ARCHITECTURE decisions); 3+ corners and **Finish** show the average NDVI of land inside the outline for the year on screen (or "No data"), updating with the year; the year and the water/no-data rule are visible without hovering; the About page, ARCHITECTURE and UML describe the tool, and no doc still says statistics are missing | ◐ Drawing tool and in-browser average work (#21); since #24 (Adam) the average runs through tested `region.js` helpers and the README describes the tool. Not yet: a label visible without hovering, the About page and other docs, the recorded decision |
 | CS-043 | Time-lapse across years | | C | A play button steps through the years automatically | ○ |
 | CS-044 | Longer history (before 2019) | | C | Earlier years appear, with their source labeled | ○ |
-| CS-047 | Change hotspot pins (gained / lost) | | C | Pins come from a real two-year comparison and match the legend | ○ Needs comparison (CS-023) first |
+| CS-047 | Change hotspot pins (gained / lost) | | C | Pins come from a real two-year comparison and match the legend | ○ Comparison is on the globe now (CS-023); pins not started |
 | CS-055 | Colorblind-friendly vegetation colors | Carter | S | The NDVI scale passes a color-blindness check (e.g. no red↔green-only contrast); legend matches | ○ Still red → yellow → green: with red-green color blindness the low and high ends look almost the same |
 | CS-056 | Remove unused loading-badge styles (`.loadingBadge`, `.spinner` in `Globe.module.css`) | David | C | Styles removed; build and phone layout unchanged | ○ Found in #15; still unused |
 | CS-058 | Course unit tests: `buildLabel` (search result labels) | Kevin | M | Kevin's own tests for `buildLabel` cover correct, incorrect, boundary and edge cases and pass with `npm test` | ○ Delayed since Sprint 4. The current `buildLabel.test.mjs` (9 tests) was written and committed by David (#18) |
@@ -112,7 +113,7 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-054 | README for the review checklist, screenshots, code comments up to date, backlog + sprint status | Adam | README meets the review checklist; comments match the code; this file and the sprint plans match what was done | #15 |
 | CS-057 | Course unit tests: PlotGivenYear (`selectYear`, `plotYearData`) + the `npm test` command | Carter | `plotGivenYear` split into `selectYear` and `plotYearData`, with correct, incorrect, boundary and edge tests (27); `npm test` runs every web test; README, SETUP and AGENTS explain it; the globe works as before. David committed the first `plotGivenYear` and its tests (#18) | #18, #22, #23 |
 | CS-059 | Course unit tests: PlaceSearch (`searchPlaces`, `minSearchLength`) | David | Correct, incorrect, boundary and edge tests (15), with the search service faked so no network is needed. Also 7 pipeline tests for the NDVI class colors (`test_ndvi_classes.py`) | #18 |
-| CS-061 | Course unit tests: vegetation change (`selectYearRange`, `calculateDataChange`, `plotDataChange`) | Adam | All three exist in `vegetationChange.js`, each tested (correct, incorrect, boundary, edge); `npm test` passes. First versions, not on the map yet (CS-023). David committed the first `calculateDataChange` test cases | #18, #24 |
+| CS-061 | Course unit tests: vegetation change (`selectYearRange`, `calculateDataChange`, `plotDataChange`) | Adam | All three exist in `vegetationChange.js`, each tested (correct, incorrect, boundary, edge); `npm test` passes. First versions; the globe's change layer uses them since CS-023 (Dec 6). David committed the first `calculateDataChange` test cases | #18, #24 |
 | CS-062 | CI runs the web unit tests | Adam | The `web` job in `ci.yml` runs `npm test`, so a failing unit test fails the required `web` check and blocks the merge; job names unchanged, no workflow-level `paths:` | #24 |
 | CS-068 | Backlog, Sprint 4–5 plans and README up to date for the course code review | Adam | Backlog and sprint files match the merged work (#16–#23); a new student can clone, install and run the tests from the README alone | #24 |
 
