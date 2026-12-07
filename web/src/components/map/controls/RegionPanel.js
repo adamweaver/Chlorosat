@@ -121,7 +121,12 @@ function removeRegionOverlay(map) {
  *      Edited:  2026-10-29 · Composer · requested by Lucas · icon button, hide the empty point count
  *      Edited:  2026-10-29 · Composer · requested by Lucas · map clicks form a region
  *      Edited:  2026-10-29 · Composer · requested by Lucas · show the average vegetation inside a finished region */
-export default function RegionPanel({ engine, mapYear }) {
+/* [AI] onStatusChange (optional): reports { drawing, readout } up to MapApp
+ *      whenever either changes - drawing keeps the Data menu open while
+ *      corners are being placed, and readout (the average, "…" or "No data";
+ *      null when nothing is shown) appears in the menu's collapsed row.
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · moved into the Data menu (DataMenu.js) */
+export default function RegionPanel({ engine, mapYear, onStatusChange }) {
   const [drawing, setDrawing] = useState(false);
   const [points, setPoints] = useState([]);
   const [region, setRegion] = useState(null);
@@ -225,6 +230,11 @@ export default function RegionPanel({ engine, mapYear }) {
     : averageState === "loading"
       ? "Calculating average vegetation health"
       : "No vegetation data inside this outline";
+
+  const readout = showValue ? valueText : null;
+  useEffect(() => {
+    if (onStatusChange) onStatusChange({ drawing, readout });
+  }, [onStatusChange, drawing, readout]);
 
   return (
     <div className={`${styles.regionPanel} ${drawing || showValue ? styles.regionPanelOpen : ""}`}>

@@ -12,6 +12,7 @@ import SearchBar from "./controls/SearchBar";
 import SideControls from "./controls/SideControls";
 import Legend from "./controls/Legend";
 import CompareYears from "./controls/CompareYears";
+import DataMenu from "./controls/DataMenu";
 import ChangeLegend from "./controls/ChangeLegend";
 import RegionPanel from "./controls/RegionPanel";
 import BaseMapToggle from "./controls/BaseMapToggle";
@@ -31,7 +32,10 @@ import styles from "./Globe.module.css";
  *      Edited:  2026-10-12 · Claude Opus 5.5 · requested by Adam Weaver · comment describes the current app
  *      Edited:  2026-10-29 · Composer · requested by Lucas · pass the globe to RegionPanel so it can draw
  *      Edited:  2026-10-29 · Composer · requested by Lucas · tell RegionPanel which year the globe is showing
- *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · vegetation change view: compare state, CompareYears and ChangeLegend */
+ *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · vegetation change view: compare state, CompareYears and ChangeLegend
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · Year, opacity, Compare years and Draw region moved into one top-left Data menu (DataMenu.js)
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · compare years picked with two dots on the Year timeline; the globe waits for the dots to rest
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · both legends kept in one fixed-size box that crossfades between them */
 
 // 2026 added once NASA's Aug 13, 2026 NDVI composite and Esri's Aug 5, 2026
 // Wayback imagery were both published (checked 2026-09-29).
@@ -58,9 +62,10 @@ export default function MapApp() {
   const [opacity, setOpacity] = useState(1.0);
   const [vegVisible, setVegVisible] = useState(true);
   const [basemap, setBasemap] = useState('satellite');
-  // Whether the year panel is popped open (hover) - pushes OpacitySlider,
-  // which sits right below it, further down so the two don't overlap.
-  const [yearHovered, setYearHovered] = useState(false);
+  // Draw region tool's state, reported by RegionPanel: whether corners are
+  // being placed (keeps the Data menu open) and the average to show in the
+  // menu's collapsed row.
+  const [regionStatus, setRegionStatus] = useState({ drawing: false, readout: null });
   // Whether the basemap toggle is popped open (hover) - pushes SideControls'
   // button stack, which David moved to sit right above it, further up so
   // the two don't overlap.
@@ -116,18 +121,34 @@ export default function MapApp() {
    *               the change layer for a valid pair or to go back to the
    *               one-year layer. An invalid pair draws no change map and
    *               its message is shown beside the pickers.
-   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
-  function changeCompare(on, start, end) {
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+   *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · optional delayMs:
+   *               the two dots on the Year timeline pass it, so dragging
+   *               across years only loads the pair the dots rest on (same
+   *               pause as the Year slider), not every pair passed over. */
+  const compareTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(compareTimerRef.current), []);
+  function changeCompare(on, start, end, delayMs = 0) {
     const error = on ? validateYearRange(Number(start), Number(end), COMPARE_YEARS) : null;
     setCompareOn(on);
     setCompareStart(start);
     setCompareEnd(end);
     setCompareError(error);
     setCompareFailed(false);
-    if (!engine) return;
-    if (on && error === null) engine.setCompare(start, end);
-    else engine.setCompare(null, null);
+    clearTimeout(compareTimerRef.current);
+    const apply = () => {
+      if (!engine) return;
+      if (on && error === null) engine.setCompare(start, end);
+      else engine.setCompare(null, null);
+    };
+    if (delayMs > 0) compareTimerRef.current = setTimeout(apply, delayMs);
+    else apply();
   }
+  // While comparing, the Year timeline shows two dots (start and end)
+  // instead of one; moving either one updates the pair after a pause.
+  const compareRange = compareOn
+    ? { start: compareStart, end: compareEnd, onChange: (start, end) => changeCompare(true, start, end, YEAR_LOAD_DELAY_MS) }
+    : null;
   const compareMessage = compareError || (compareFailed ? CHANGE_LOAD_MESSAGE : null);
 
 
@@ -185,20 +206,42 @@ export default function MapApp() {
         style={{ position: 'absolute', inset: 0, background: 'transparent', zIndex: 1 }}
       />
 
-      <YearSelector
-        years={YEARS}
-        year={year}
-        availableYears={YEARS}
-        onChange={changeYear}
-        onHoverChange={setYearHovered}
-      />
-      <OpacitySlider
-        opacity={opacity}
-        onChange={changeOpacity}
-        visible={vegVisible}
-        onToggleVisible={toggleVegVisible}
-        pushedDown={yearHovered}
-      />
+      {/* [AI] Desktop: Year, opacity, Compare years and Draw region in one
+          hover-to-open menu in the top-left corner (David, 2026-12-06).
+          Phones use the three-bar menu below instead; see DataMenu.js. */}
+      <DataMenu
+        summary={comparing ? `${compareStart}–${compareEnd}` : year}
+        readout={regionStatus.readout}
+        keepOpen={regionStatus.drawing}
+      >
+        <YearSelector years={YEARS} year={year} availableYears={YEARS} onChange={changeYear} range={compareRange} inMenu />
+        <div className={`${styles.mapMenuDivider} ${styles.dataMenuDivider}`} />
+        <OpacitySlider
+          opacity={opacity}
+          onChange={changeOpacity}
+          visible={vegVisible}
+          onToggleVisible={toggleVegVisible}
+          inMenu
+        />
+        <div className={`${styles.mapMenuDivider} ${styles.dataMenuDivider}`} />
+        <CompareYears
+          years={NDVI_YEARS}
+          on={compareOn}
+          start={compareStart}
+          end={compareEnd}
+          message={compareMessage}
+          onChange={changeCompare}
+          inMenu
+        />
+        <div className={`${styles.mapMenuDivider} ${styles.dataMenuDivider}`} />
+        <div className={styles.dataMenuRegion}>
+          <div className={styles.dataMenuSectionTitle}>Region average</div>
+          <p className={styles.dataMenuHint}>
+            Press the outline button, click the map to place three or more corners, then Finish.
+          </p>
+          <RegionPanel engine={engine} mapYear={mapYear} onStatusChange={setRegionStatus} />
+        </div>
+      </DataMenu>
       <SearchBar
         engine={engine}
         menuOpen={menuOpen}
@@ -207,7 +250,7 @@ export default function MapApp() {
       />
       {menuOpen && (
         <div ref={menuRef} className={styles.mapMenu}>
-          <YearSelector years={YEARS} year={year} availableYears={YEARS} onChange={changeYear} inMenu />
+          <YearSelector years={YEARS} year={year} availableYears={YEARS} onChange={changeYear} range={compareRange} inMenu />
           <div className={styles.mapMenuDivider} />
           <OpacitySlider
             opacity={opacity}
@@ -228,17 +271,20 @@ export default function MapApp() {
           />
         </div>
       )}
-      <CompareYears
-        years={NDVI_YEARS}
-        on={compareOn}
-        start={compareStart}
-        end={compareEnd}
-        message={compareMessage}
-        onChange={changeCompare}
-      />
       <SideControls engine={engine} pushedUp={basemapHovered} />
-      <RegionPanel engine={engine} mapYear={mapYear} />
-      {comparing ? <ChangeLegend start={compareStart} end={compareEnd} /> : <Legend />}
+      {/* [AI] Both legends are always rendered, stacked in one spot, and the
+          box is sized to the bigger of the two, so swapping between the
+          normal legend and the change legend crossfades without the box
+          changing size (David, 2026-12-06). The hidden one is invisible to
+          screen readers and the mouse. */}
+      <div className={styles.legendStack}>
+        <div className={`${styles.legendFace} ${comparing ? '' : styles.legendFaceShown}`} aria-hidden={comparing}>
+          <Legend />
+        </div>
+        <div className={`${styles.legendFace} ${comparing ? styles.legendFaceShown : ''}`} aria-hidden={!comparing}>
+          <ChangeLegend start={compareStart} end={compareEnd} />
+        </div>
+      </div>
       <BaseMapToggle
         basemap={basemap}
         onChange={(mode) => {

@@ -14,7 +14,15 @@ import styles from "../Globe.module.css";
  *               touch work without extra code. MapApp renders a second copy
  *               in the phone menu with inMenu set, the same way as
  *               YearSelector; the floating copy is hidden on phones by CSS.
- *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+ *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · each picker lists
+ *               only years that make a valid pair (From before To), so a
+ *               rejected pair can't be picked; the checkbox is styled as a
+ *               switch in Globe.module.css
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · the From/To
+ *               dropdowns are gone: the two years are now picked with two
+ *               dots on the Year timeline (YearSelector's range mode), so
+ *               this keeps the switch, the message and the note */
 export default function CompareYears({ years, on, start, end, message, onChange, inMenu = false }) {
   return (
     <div className={inMenu ? styles.menuSection : styles.comparePanel}>
@@ -24,34 +32,13 @@ export default function CompareYears({ years, on, start, end, message, onChange,
       </label>
       {on && (
         <>
-          <div className={styles.compareYears}>
-            <YearPicker label="From" value={start} years={years} onChange={(year) => onChange(on, year, end)} />
-            <YearPicker label="To" value={end} years={years} onChange={(year) => onChange(on, start, year)} />
-          </div>
           {/* role="alert": screen readers read the message when it appears. */}
           {message && <p className={styles.compareMessage} role="alert">{message}</p>}
           <p className={styles.compareNote}>
-            NASA MODIS, mid-August of each year, about 250 m per pixel. Water shows no change.
+            Drag the two dots on the timeline above to pick the years. NASA MODIS, mid-August of each year, about 250 m per pixel. Water shows no change.
           </p>
         </>
       )}
     </div>
-  );
-}
-
-/* [AI] Purpose: One labeled year dropdown, used for both From and To.
- *      Does:    (label, value, years, onChange) -> a <select> listing every
- *               year; picking one calls onChange with that year as text.
- *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
-function YearPicker({ label, value, years, onChange }) {
-  return (
-    <label className={styles.comparePicker}>
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {years.map((year) => (
-          <option key={year} value={year}>{year}</option>
-        ))}
-      </select>
-    </label>
   );
 }

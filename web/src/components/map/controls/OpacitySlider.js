@@ -40,7 +40,7 @@ export default function OpacitySlider({ opacity, onChange, visible, onToggleVisi
       <div className={styles.opacityRow} onClick={toggleFromTap}>
         <span
           className={`${styles.eyeToggle} ${!visible ? styles.eyeToggleOff : ''}`}
-          title="Show/hide vegetation layer"
+          title="Show/hide layer"
           onClick={(e) => {
             e.stopPropagation();
             onToggleVisible();
@@ -52,7 +52,7 @@ export default function OpacitySlider({ opacity, onChange, visible, onToggleVisi
             {!visible && <line x1="21" y1="3" x2="3" y2="21" stroke="currentColor" strokeWidth="1.6" />}
           </svg>
         </span>
-        <span className={styles.opacityLabel}>Vegetation layer opacity</span>
+        <span className={styles.opacityLabel}>Layer opacity</span>
         <span className={styles.opacityValue}>{Math.round(opacity * 100)}%</span>
         <svg
           className={`${styles.chevron} ${expanded ? styles.chevronOpen : ''}`}
