@@ -67,11 +67,9 @@
   color: #f2f3f5;
 }
 
-.field select,
 .field textarea,
 .field input {
-  /* color-scheme: dark makes the browser draw the open list and the
-     scrollbar dark too. */
+  /* color-scheme: dark makes the browser draw the scrollbar dark too. */
   color-scheme: dark;
   width: 100%;
   padding: 10px 12px;
@@ -91,11 +89,85 @@
   line-height: 1.5;
 }
 
-.field select:focus-visible,
 .field textarea:focus-visible,
 .field input:focus-visible {
   outline: 2px solid var(--brand-200);
   outline-offset: 2px;
+}
+
+/* ---------- Pick-one questions (ChoiceList) ---------- */
+/* A fieldset comes with a border and padding of its own; take them off so
+   the question lines up with the other fields. */
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f2f3f5;
+}
+
+/* One choice per line: a plain list. */
+.choiceColumn {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Short choices side by side (the 1 to 5 scale); they wrap on a phone. */
+.choiceRow {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 22px;
+}
+
+/* A radio button with its words. The whole line can be clicked or tapped. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.choice input {
+  color-scheme: dark;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand-400);
+}
+
+.choice input:focus-visible {
+  outline: 2px solid var(--brand-200);
+  outline-offset: 2px;
+}
+
+/* "Clear these two answers": a quiet text button under the optional questions. */
+.clear {
+  align-self: flex-start;
+  min-height: 32px;
+  margin-top: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-400);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--brand-200);
+  outline-offset: 3px;
 }
 
 /* "12 of 2000 characters", tucked under the message box. */

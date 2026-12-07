@@ -5,6 +5,8 @@ import Link from "next/link";
 import styles from "./Feedback.module.css";
 import {
   FEEDBACK_TOPICS,
+  FEEDBACK_REASONS,
+  EASE_OPTIONS,
   FEEDBACK_FORM_URL,
   MESSAGE_MIN,
   MESSAGE_MAX,
@@ -13,7 +15,8 @@ import {
   sendFeedback,
 } from "@/lib/feedback";
 
-/* [AI] Purpose: The feedback form: topic, message and optional contact.
+/* [AI] Purpose: The feedback form: a topic, a message, an optional contact
+ *               line and two optional questions about the visitor.
  *      Does:    Keeps what the visitor typed, sends it with sendFeedback
  *               (lib/feedback.js) and shows one of four states:
  *                 "idle"     the empty or half-filled form
@@ -21,15 +24,20 @@ import {
  *                            pressed twice
  *                 "sent"     the form is replaced by a thank-you
  *                 "error"    a message above the button; nothing typed is lost
- *      Context: The limits shown here are checked again by the API, which
- *               has the final say (CWE-20). "website" is a field people
- *               can't see; only automated spam fills it in, and the API then
- *               drops the post.
- *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+ *      Context: The limits and choices shown here are checked again by the
+ *               API, which has the final say (CWE-20). "website" is a field
+ *               people can't see; only automated spam fills it in, and the
+ *               API then drops the post.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
+ *               topic is a list of radio buttons, not a dropdown; added the
+ *               two optional questions (why you use Chlorosat, how easy it is) */
 export default function FeedbackForm() {
   const [topic, setTopic] = useState(FEEDBACK_TOPICS[0].value);
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
+  const [reason, setReason] = useState(""); // "" = not answered
+  const [ease, setEase] = useState(null); // null = not answered
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null); // { message, offerForm } while status is "error"
@@ -41,7 +49,7 @@ export default function FeedbackForm() {
     setStatus("sending");
     setError(null);
     const page = pageFromQuery(window.location.search);
-    const result = await sendFeedback({ topic, message, contact, page, website });
+    const result = await sendFeedback({ topic, message, contact, reason, ease, page, website });
     if (result.ok) {
       setStatus("sent");
     } else {
@@ -50,18 +58,18 @@ export default function FeedbackForm() {
     }
   }
 
+  // Radio buttons can't be un-picked, so the optional answers get a button
+  // that takes both of them back.
+  function clearOptionalAnswers() {
+    setReason("");
+    setEase(null);
+  }
+
   if (status === "sent") return <SentMessage />;
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
-      <label className={styles.field}>
-        What is it about?
-        <select value={topic} onChange={(e) => setTopic(e.target.value)}>
-          {FEEDBACK_TOPICS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      </label>
+      <ChoiceList legend="What is it about?" name="topic" options={FEEDBACK_TOPICS} value={topic} onChange={setTopic} />
 
       <label className={styles.field}>
         Your message (required)
@@ -92,6 +100,30 @@ export default function FeedbackForm() {
         />
       </label>
 
+      <ChoiceList
+        legend="Why are you using Chlorosat? (optional)"
+        name="reason"
+        options={FEEDBACK_REASONS}
+        value={reason}
+        onChange={setReason}
+      />
+      {/* The second question only appears once the first has an answer. */}
+      {reason !== "" && (
+        <>
+          <ChoiceList
+            legend="How easy do you find Chlorosat to use? (optional)"
+            name="ease"
+            options={EASE_OPTIONS}
+            value={ease}
+            onChange={setEase}
+            inRow
+          />
+          <button type="button" className={styles.clear} onClick={clearOptionalAnswers}>
+            Clear these two answers
+          </button>
+        </>
+      )}
+
       <HiddenSpamField value={website} onChange={setWebsite} />
 
       {error && <ErrorMessage error={error} />}
@@ -102,6 +134,37 @@ export default function FeedbackForm() {
         {sending ? "Sending..." : "Send feedback"}
       </button>
     </form>
+  );
+}
+
+/* [AI] Purpose: One pick-one question, shown as a plain list of radio
+ *               buttons so every choice is visible without opening anything.
+ *      Does:    (legend, name, options, value, onChange, inRow) -> a group
+ *               with the question as its heading and one radio button per
+ *               option ({ value, label }). Picking one calls onChange with
+ *               that option's value. inRow lays short options side by side.
+ *      Context: <fieldset> and <legend> are how a browser ties a question to
+ *               its radio buttons, so a screen reader reads the question
+ *               with each choice. The arrow keys move between the choices.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+function ChoiceList({ legend, name, options, value, onChange, inRow = false }) {
+  return (
+    <fieldset className={styles.choices}>
+      <legend>{legend}</legend>
+      <div className={inRow ? styles.choiceRow : styles.choiceColumn}>
+        {options.map((option) => (
+          <label key={option.value} className={styles.choice}>
+            <input
+              type="radio"
+              name={name}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

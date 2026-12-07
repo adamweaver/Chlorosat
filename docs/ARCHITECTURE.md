@@ -152,8 +152,10 @@ connections.
 
 In the order things happen:
 
-1. `app/feedback/FeedbackForm.js` collects a topic, a message and an optional
-   contact line, and sends them with `sendFeedback` (`lib/feedback.js`).
+1. `app/feedback/FeedbackForm.js` collects a topic, a message, an optional
+   contact line and two optional questions (why the visitor uses Chlorosat and
+   how easy it is to use, 1 to 5), and sends them with `sendFeedback`
+   (`lib/feedback.js`).
 2. nginx passes `POST /api/feedback` to the API, which listens on
    `127.0.0.1` only. nginx also rate-limits the address per visitor.
 3. `server.js` applies its limits, `validate.js` checks and cleans every
@@ -169,8 +171,9 @@ responses on the server and passes them on to the team.
 Design choices:
 
 - **Input validation (CWE-20):** every field is checked on the server. The
-  topic and page must come from fixed lists, the message must be 5 to 2000
-  characters, and fields that aren't expected are dropped. The page shows the
+  topic, page and reason must come from fixed lists, the message must be 5 to
+  2000 characters, the ease rating must be a whole number from 1 to 5, and
+  fields that aren't expected are dropped. The page shows the
   same limits, and a unit test fails if the two disagree.
 - **Terminal safety (CWE-150):** control characters are stripped before
   saving, because responses are read in a terminal where escape codes could

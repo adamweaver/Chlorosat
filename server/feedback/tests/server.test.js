@@ -55,11 +55,22 @@ test("correct: a valid post answers 201 and writes exactly one file", async (t) 
   const files = api.savedFiles();
   assert.equal(files.length, 1);
   const saved = JSON.parse(fs.readFileSync(path.join(api.dir, files[0]), "utf8"));
-  assert.deepEqual(Object.keys(saved), ["id", "receivedAt", "topic", "page", "message", "contact"]);
+  assert.deepEqual(Object.keys(saved), ["id", "receivedAt", "topic", "page", "message", "contact", "reason", "ease"]);
   assert.equal(saved.message, VALID.message);
   assert.equal(saved.topic, "confusing");
   assert.equal(saved.page, "/map/");
   assert.equal(saved.contact, "");
+  assert.equal(saved.reason, "");
+  assert.equal(saved.ease, null);
+});
+
+test("correct: the two optional answers are saved with the message", async (t) => {
+  const api = await start(t);
+  const res = await api.post({ ...VALID, reason: "research", ease: 5 });
+  assert.equal(res.status, 201);
+  const saved = JSON.parse(fs.readFileSync(path.join(api.dir, api.savedFiles()[0]), "utf8"));
+  assert.equal(saved.reason, "research");
+  assert.equal(saved.ease, 5);
 });
 
 test("correct: the saved file can only be read by the service's own user", async (t) => {

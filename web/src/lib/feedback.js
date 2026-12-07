@@ -29,9 +29,9 @@ export const FEEDBACK_API = process.env.NEXT_PUBLIC_FEEDBACK_API || "/api/feedba
 // links to it stay hidden, so the site never shows a broken link.
 export const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdGSJN4p3csyC7F2rqFOrKfWu1nMeA64WBFtt2ZoTdHzu-weA/viewform?usp=publish-editor";
 
-// These limits, topics and pages must match server/feedback/validate.js: the
-// page shows them, the API enforces them. tests/feedback.test.mjs fails if
-// the two files disagree.
+// These limits and lists must match server/feedback/validate.js: the page
+// shows them, the API enforces them. tests/feedback.test.mjs fails if the
+// two files disagree.
 export const MESSAGE_MIN = 5;
 export const MESSAGE_MAX = 2000;
 export const CONTACT_MAX = 200;
@@ -40,6 +40,20 @@ export const FEEDBACK_TOPICS = [
   { value: "bug", label: "Something is broken" },
   { value: "confusing", label: "Something is confusing" },
   { value: "idea", label: "An idea or request" },
+];
+// The two optional questions at the end of the form.
+export const FEEDBACK_REASONS = [
+  { value: "school", label: "School" },
+  { value: "research", label: "Research" },
+  { value: "informed", label: "Being informed" },
+  { value: "interested", label: "Just interested" },
+];
+export const EASE_OPTIONS = [
+  { value: 1, label: "1 (Very difficult)" },
+  { value: 2, label: "2" },
+  { value: 3, label: "3" },
+  { value: 4, label: "4" },
+  { value: 5, label: "5 (Very easy)" },
 ];
 export const FEEDBACK_PAGES = ["/", "/map/", "/about/", "/feedback/"];
 export const FEEDBACK_PATH = "/feedback/";
@@ -81,7 +95,8 @@ export function pageFromQuery(search) {
  *               { ok: false, message, offerForm } with a sentence to show.
  *               offerForm is true when the problem is on our side, so the
  *               page can also point to the Google Form. Never throws.
- *               fields: { topic, message, contact, page, website }.
+ *               fields: { topic, message, contact, reason, ease, page,
+ *               website }.
  *      Context: fetchFn is the browser's fetch; tests pass a fake one, so
  *               they need no network. A 400 answer carries the API's own
  *               message (for example, "Please write at least 5 characters.").

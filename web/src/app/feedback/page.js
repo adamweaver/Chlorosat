@@ -21,15 +21,16 @@ export default function Feedback() {
       <div className={styles.feedbackCard}>
         <h1>Send feedback</h1>
         <p>
-          Found something wrong, confusing or missing? Tell us here. The team
-          reads every message.
+          Let us know about anything you find broken or confusing, or share
+          any suggestions you have.
         </p>
         {FEEDBACK_MODE === "native" ? (
           <>
             <FeedbackForm />
             <p className={styles.privacyNote}>
-              Your message is saved on our server and the team reads it. We
-              don&apos;t save your IP address with your feedback.
+              Your feedback will be read soon. Your IP address is not saved
+              with it, and nothing that identifies you is saved unless you add
+              contact details.
             </p>
           </>
         ) : (

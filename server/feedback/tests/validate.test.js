@@ -3,7 +3,8 @@
  *        Correct:   a valid body is accepted and cleaned.
  *        Incorrect: missing, blank or wrong-type fields are rejected with a
  *                   message.
- *        Boundary:  message lengths 4, 5, 2000 and 2001; contact 200 and 201.
+ *        Boundary:  message lengths 4, 5, 2000 and 2001; contact 200 and 201;
+ *                   ease ratings 0, 1, 5 and 6.
  *        Edge:      extra fields, the hidden spam field, terminal escape
  *                   codes (CWE-150), a body that isn't an object.
  *      Context: Run from server/feedback/:  npm test
@@ -23,6 +24,8 @@ test("correct: a valid body is accepted", () => {
     topic: "confusing",
     page: "/map/",
     contact: "me@example.com",
+    reason: "school",
+    ease: 4,
   });
   assert.deepEqual(result, {
     ok: true,
@@ -31,13 +34,22 @@ test("correct: a valid body is accepted", () => {
       page: "/map/",
       message: "The legend is hard to read.",
       contact: "me@example.com",
+      reason: "school",
+      ease: 4,
     },
   });
 });
 
 test("correct: only a message is needed; the rest get defaults", () => {
   const result = validateFeedback({ message: "Great map!" });
-  assert.deepEqual(result.value, { topic: "other", page: "/feedback/", message: "Great map!", contact: "" });
+  assert.deepEqual(result.value, {
+    topic: "other",
+    page: "/feedback/",
+    message: "Great map!",
+    contact: "",
+    reason: "", // the two optional questions were left unanswered
+    ease: null,
+  });
 });
 
 test("correct: spaces around the message and contact are trimmed", () => {
@@ -68,6 +80,20 @@ test("incorrect: a topic that isn't on the list is rejected", () => {
   assert.equal(validateFeedback({ message: "Great map!", topic: 7 }).ok, false);
 });
 
+test("incorrect: a reason that isn't on the list is rejected", () => {
+  assert.deepEqual(validateFeedback({ message: "Great map!", reason: "work" }), {
+    ok: false,
+    message: "Choose a reason from the list.",
+  });
+  assert.equal(validateFeedback({ message: "Great map!", reason: ["school"] }).ok, false);
+});
+
+test("incorrect: an ease rating that isn't a whole number is rejected", () => {
+  assert.equal(validateFeedback({ message: "Great map!", ease: 2.5 }).ok, false);
+  assert.equal(validateFeedback({ message: "Great map!", ease: "3" }).ok, false);
+  assert.equal(validateFeedback({ message: "Great map!", ease: true }).ok, false);
+});
+
 test("incorrect: contact that isn't text is rejected", () => {
   assert.equal(validateFeedback({ message: "Great map!", contact: { email: "x" } }).ok, false);
 });
@@ -96,6 +122,16 @@ test("boundary: contact of 200 characters is accepted, 201 is too long", () => {
   assert.equal(validateFeedback({ message: "Great map!", contact: letters(CONTACT_MAX + 1) }).ok, false);
 });
 
+test("boundary: ease ratings 1 and 5 are accepted, 0 and 6 are not", () => {
+  assert.equal(validateFeedback({ message: "Great map!", ease: 1 }).value.ease, 1);
+  assert.equal(validateFeedback({ message: "Great map!", ease: 5 }).value.ease, 5);
+  assert.deepEqual(validateFeedback({ message: "Great map!", ease: 0 }), {
+    ok: false,
+    message: "Choose a number from 1 to 5.",
+  });
+  assert.equal(validateFeedback({ message: "Great map!", ease: 6 }).ok, false);
+});
+
 test("boundary: length is counted after trimming", () => {
   // 4 letters padded with spaces is still only 4 characters.
   assert.equal(validateFeedback({ message: "   abcd   " }).ok, false);
@@ -111,7 +147,15 @@ test("edge: a page that isn't ours falls back to the default", () => {
 
 test("edge: extra fields are dropped", () => {
   const result = validateFeedback({ message: "Great map!", admin: true, id: "../../etc/passwd" });
-  assert.deepEqual(Object.keys(result.value).sort(), ["contact", "message", "page", "topic"]);
+  assert.deepEqual(Object.keys(result.value).sort(), ["contact", "ease", "message", "page", "reason", "topic"]);
+});
+
+test("edge: every reason on the list is accepted, and an empty answer means none", () => {
+  for (const reason of ["school", "research", "informed", "interested"]) {
+    assert.equal(validateFeedback({ message: "Great map!", reason }).value.reason, reason);
+  }
+  assert.equal(validateFeedback({ message: "Great map!", reason: "" }).value.reason, "");
+  assert.equal(validateFeedback({ message: "Great map!", reason: null, ease: null }).value.ease, null);
 });
 
 test("edge: a filled-in hidden field is flagged as spam", () => {

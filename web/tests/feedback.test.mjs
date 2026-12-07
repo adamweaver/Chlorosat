@@ -18,6 +18,8 @@ import {
   FEEDBACK_API,
   FEEDBACK_PAGES,
   FEEDBACK_TOPICS,
+  FEEDBACK_REASONS,
+  EASE_OPTIONS,
   MESSAGE_MIN,
   MESSAGE_MAX,
   CONTACT_MAX,
@@ -29,7 +31,15 @@ import {
 } from "../src/lib/feedback.js";
 import * as api from "../../server/feedback/validate.js";
 
-const FIELDS = { topic: "bug", message: "The legend is hard to read.", contact: "", page: "/map/", website: "" };
+const FIELDS = {
+  topic: "bug",
+  message: "The legend is hard to read.",
+  contact: "",
+  reason: "school",
+  ease: 4,
+  page: "/map/",
+  website: "",
+};
 
 // A stand-in for fetch that answers with the given status and JSON body,
 // and remembers what it was asked to send.
@@ -140,6 +150,15 @@ test("sendFeedback edge: a 400 without a readable message gets the general one",
 });
 
 // ---------------------------------------------------------------- page and API agree
+
+test("edge: the optional questions' choices match the API's", () => {
+  assert.deepEqual(FEEDBACK_REASONS.map((reason) => reason.value), api.REASONS);
+  const ratings = EASE_OPTIONS.map((option) => option.value);
+  assert.equal(ratings[0], api.EASE_MIN);
+  assert.equal(ratings[ratings.length - 1], api.EASE_MAX);
+  assert.equal(ratings.length, api.EASE_MAX - api.EASE_MIN + 1);
+  assert.ok(ratings.every(Number.isInteger));
+});
 
 test("edge: the page's limits, topics and pages match the API's (server/feedback/validate.js)", () => {
   assert.equal(MESSAGE_MIN, api.MESSAGE_MIN);

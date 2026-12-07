@@ -9,7 +9,7 @@ import path from "node:path";
  *      Does:    (dir, value, now) -> writes
  *               dir/2026-12-07T15-04-05Z-1a2b3c4d.json and returns that file
  *               name. value is what validateFeedback returned:
- *               { topic, page, message, contact }.
+ *               { topic, page, message, contact, reason, ease }.
  *      Context: CWE-22 (path traversal): the name is made only from the
  *               clock and 4 random bytes, never from anything the visitor
  *               sent, so a message can't choose where it is written.
@@ -31,6 +31,8 @@ export async function saveFeedback(dir, value, now = new Date()) {
     page: value.page,
     message: value.message,
     contact: value.contact,
+    reason: value.reason,
+    ease: value.ease,
   };
   const text = JSON.stringify(record, null, 2) + "\n";
   await fs.promises.writeFile(path.join(dir, name), text, { flag: "wx", mode: 0o600 });
