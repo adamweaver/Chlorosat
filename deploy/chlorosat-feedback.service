@@ -1,0 +1,46 @@
+# systemd unit for the Chlorosat feedback API (server/feedback/). The live copy of this file is maintained on the server, outside the repo.
+[Unit]
+Description=Chlorosat feedback API
+After=network.target
+
+[Service]
+Type=simple
+User=chlorosat-feedback
+Group=chlorosat-feedback
+WorkingDirectory=/opt/chlorosat-feedback
+ExecStart=/usr/bin/node /opt/chlorosat-feedback/server.js
+Environment=NODE_ENV=production
+Environment=PORT=3100
+Environment=FEEDBACK_DIR=/var/lib/chlorosat-feedback
+Restart=on-failure
+RestartSec=3
+StateDirectory=chlorosat-feedback
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

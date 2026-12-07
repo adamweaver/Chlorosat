@@ -1,7 +1,7 @@
 # CI: checks every PR (and main) so broken code can't be merged.
 # Two independent jobs run in parallel on GitHub's servers:
 #   pipeline -> Python lint (ruff) + tests (pytest)
-#   web      -> JS lint (eslint) + unit tests (npm test) + static build (proves the site still builds)
+#   web      -> JS lint (eslint) + unit tests (npm test) + feedback API tests + static build (proves the site still builds)
 # Dependency caching: on (CS-024). Downloaded packages are reused between runs, so CI is faster.
 # Path filters (skip a job when its folder didn't change): not added; team decision pending.
 #   If added: filter PER JOB (e.g. dorny/paths-filter + `if:`), never with a workflow-level `paths:`.
@@ -56,4 +56,12 @@ jobs:
       #      Context: CS-062. Before the build so a failing test stops the job early.
       #      Written: 2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver
       - run: npm test
+      # [AI] Purpose: Run the feedback API's tests on each PR too, so a broken API can't be merged.
+      #      Does:    npm test in server/feedback/ -> node --test "tests/*.test.js". The API has no
+      #               dependencies, so there is nothing to install first. Needs no network: each
+      #               test starts the API on 127.0.0.1 with a temporary folder.
+      #      Context: A step of the `web` job (not a new job), so the required checks keep their names.
+      #      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+      - run: npm test
+        working-directory: server/feedback
       - run: npm run build                 # output: web/out/
