@@ -1,6 +1,6 @@
 import styles from "./Feedback.module.css";
 import FeedbackForm from "./FeedbackForm";
-import { FEEDBACK_MODE, FEEDBACK_FORM_URL } from "@/lib/feedback";
+import { FEEDBACK_MODE, FEEDBACK_FORM_URL, FEEDBACK_INTRO, FEEDBACK_PRIVACY_NOTE } from "@/lib/feedback";
 
 export const metadata = { title: "Feedback · Chlorosat" };
 
@@ -14,24 +14,19 @@ export const metadata = { title: "Feedback · Chlorosat" };
  *               page; only the form inside it runs in the browser. Scrolls
  *               inside <main> under the fixed header, the same way as the
  *               About page.
+ *               The same form also opens as a pop-up (FeedbackDialog.js);
+ *               this page is where a direct link or a new tab lands.
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
 export default function Feedback() {
   return (
     <main className={`${styles.feedbackPage} dark-scrollbar`}>
       <div className={styles.feedbackCard}>
         <h1>Send feedback</h1>
-        <p>
-          Let us know about anything you find broken or confusing, or share
-          any suggestions you have.
-        </p>
+        <p>{FEEDBACK_INTRO}</p>
         {FEEDBACK_MODE === "native" ? (
           <>
             <FeedbackForm />
-            <p className={styles.privacyNote}>
-              Your feedback will be read soon. Your IP address is not saved
-              with it, and nothing that identifies you is saved unless you add
-              your email.
-            </p>
+            <p className={styles.privacyNote}>{FEEDBACK_PRIVACY_NOTE}</p>
           </>
         ) : (
           <p>

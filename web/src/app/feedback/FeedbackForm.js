@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./Feedback.module.css";
 import {
@@ -33,8 +33,15 @@ import {
  *               topic is a list of radio buttons, not a dropdown; added the
  *               two optional questions (why you use Chlorosat, how easy it is)
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · each
- *               optional question has its own "Clear"; new email label */
-export default function FeedbackForm() {
+ *               optional question has its own "Clear"; new email label
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · can
+ *               also be shown in the pop-up (FeedbackDialog.js), which passes
+ *               page (the page the visitor is on), onSent and onClose. The
+ *               /feedback/ page passes nothing. */
+export default function FeedbackForm({ page = null, onSent = null, onClose = null }) {
+  // The form can be on a page twice (the /feedback/ page and the pop-up), so
+  // the ids inside it start with a text React makes unique for each copy.
+  const formId = useId();
   const [topic, setTopic] = useState(FEEDBACK_TOPICS[0].value);
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
@@ -50,10 +57,13 @@ export default function FeedbackForm() {
     if (sending) return; // a second press while the first is still on its way
     setStatus("sending");
     setError(null);
-    const page = pageFromQuery(window.location.search);
-    const result = await sendFeedback({ topic, message, contact, reason, ease, page, website });
+    // The pop-up says which page it is on. The /feedback/ page reads it from
+    // its own address (/feedback/?from=/about/).
+    const fromPage = page || pageFromQuery(window.location.search);
+    const result = await sendFeedback({ topic, message, contact, reason, ease, page: fromPage, website });
     if (result.ok) {
       setStatus("sent");
+      if (onSent) onSent();
     } else {
       setError(result);
       setStatus("error");
@@ -67,11 +77,18 @@ export default function FeedbackForm() {
     setEase(null);
   }
 
-  if (status === "sent") return <SentMessage />;
+  if (status === "sent") return <SentMessage onClose={onClose} />;
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
-      <ChoiceList legend="What is it about?" name="topic" options={FEEDBACK_TOPICS} value={topic} onChange={setTopic} />
+      <ChoiceList
+        id={`${formId}-topic`}
+        legend="What is it about?"
+        name="topic"
+        options={FEEDBACK_TOPICS}
+        value={topic}
+        onChange={setTopic}
+      />
 
       <label className={styles.field}>
         Your message (required)
@@ -83,10 +100,10 @@ export default function FeedbackForm() {
           maxLength={MESSAGE_MAX}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          aria-describedby="feedback-count"
+          aria-describedby={`${formId}-count`}
         />
       </label>
-      <p id="feedback-count" className={styles.count}>
+      <p id={`${formId}-count`} className={styles.count}>
         {message.length} of {MESSAGE_MAX} characters
       </p>
 
@@ -103,6 +120,7 @@ export default function FeedbackForm() {
       </label>
 
       <ChoiceList
+        id={`${formId}-reason`}
         legend="Why are you using Chlorosat? (optional)"
         name="reason"
         options={FEEDBACK_REASONS}
@@ -113,6 +131,7 @@ export default function FeedbackForm() {
       {/* The second question only appears once the first has an answer. */}
       {reason !== "" && (
         <ChoiceList
+          id={`${formId}-ease`}
           legend="How easy do you find Chlorosat to use? (optional)"
           name="ease"
           options={EASE_OPTIONS}
@@ -138,8 +157,8 @@ export default function FeedbackForm() {
 
 /* [AI] Purpose: One pick-one question, shown as a plain list of radio
  *               buttons so every choice is visible without opening anything.
- *      Does:    (legend, name, options, value, onChange, onClear, inRow) -> a
- *               group with the question as its heading and one radio button
+ *      Does:    (id, legend, name, options, value, onChange, onClear, inRow)
+ *               -> a group with the question as its heading and one radio button
  *               per option ({ value, label }). Picking one calls onChange
  *               with that option's value. inRow lays short options side by
  *               side. When onClear is given, a "Clear" button sits next to
@@ -152,10 +171,9 @@ export default function FeedbackForm() {
  *               word "Clear" isn't read out as part of the question.
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver ·
- *               added the "Clear" button (onClear) */
-function ChoiceList({ legend, name, options, value, onChange, onClear = null, inRow = false }) {
+ *               added the "Clear" button (onClear); id comes from the form */
+function ChoiceList({ id, legend, name, options, value, onChange, onClear = null, inRow = false }) {
   const groupRef = useRef(null);
-  const questionId = `feedback-${name}-question`;
 
   // The "Clear" button disappears once the answer is gone. Keyboard focus
   // would be lost with it, so it is moved to the question's first choice.
@@ -166,9 +184,9 @@ function ChoiceList({ legend, name, options, value, onChange, onClear = null, in
   }
 
   return (
-    <fieldset ref={groupRef} className={styles.choices} aria-labelledby={questionId}>
+    <fieldset ref={groupRef} className={styles.choices} aria-labelledby={id}>
       <legend>
-        <span id={questionId}>{legend}</span>
+        <span id={id}>{legend}</span>
         {onClear && (
           <button type="button" className={styles.clear} onClick={handleClear} aria-label={`Clear: ${legend}`}>
             Clear
@@ -240,12 +258,15 @@ function ErrorMessage({ error }) {
 }
 
 /* [AI] Purpose: Confirm that the feedback was saved.
- *      Does:    Shows "Thanks, we got it." and a link back to the map, and
- *               moves keyboard focus to the message so a screen reader reads
- *               it. It only appears after the API has answered that the
- *               message was saved.
- *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
-function SentMessage() {
+ *      Does:    Shows "Thanks, we got it." and moves keyboard focus to it so
+ *               a screen reader reads it. Under it: a link back to the map
+ *               on the /feedback/ page, or a "Close" button in the pop-up
+ *               (when onClose is given). It only appears after the API has
+ *               answered that the message was saved.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver ·
+ *               "Close" button for the pop-up */
+function SentMessage({ onClose }) {
   const headingRef = useRef(null);
   useEffect(() => {
     if (headingRef.current) headingRef.current.focus();
@@ -253,9 +274,15 @@ function SentMessage() {
   return (
     <div className={styles.sent}>
       <h2 ref={headingRef} tabIndex={-1}>Thanks, we got it.</h2>
-      <p>
-        <Link href="/map/">Back to the map</Link>
-      </p>
+      {onClose ? (
+        <button type="button" className={styles.submit} onClick={onClose}>
+          Close
+        </button>
+      ) : (
+        <p>
+          <Link href="/map/">Back to the map</Link>
+        </p>
+      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 /* [AI] Purpose: Everything the site needs to know about feedback, in one
  *               place: where it goes, its limits, and how it is sent.
- *      Does:    Exports the settings below plus three small functions:
- *               feedbackHref (the header's link), pageFromQuery (which page
- *               the visitor came from) and sendFeedback (posts the form).
+ *      Does:    Exports the settings below plus four small functions:
+ *               feedbackHref (the Feedback link's address), pageFromPath and
+ *               pageFromQuery (which page the visitor is on or came from)
+ *               and sendFeedback (posts the form).
  *      Context: Used by components/Header.js, app/about/page.js and
  *               app/feedback/. The API that receives feedback is in
  *               server/feedback/ (see docs/ARCHITECTURE.md). Nothing here is
@@ -11,7 +12,10 @@
  *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
  *               site's own /feedback/ page ("native" mode); the Google Form
- *               stays as the fallback and as "form" mode */
+ *               stays as the fallback and as "form" mode
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the
+ *               form also opens as a pop-up: shared wording, FEEDBACK_DIALOG_ID
+ *               and pageFromPath */
 
 // "native": the Feedback link opens our own /feedback/ page, which posts to
 //           the API in server/feedback/.
@@ -58,6 +62,15 @@ export const EASE_OPTIONS = [
 export const FEEDBACK_PAGES = ["/", "/map/", "/about/", "/feedback/"];
 export const FEEDBACK_PATH = "/feedback/";
 
+// The form is shown in two places, the /feedback/ page and the pop-up
+// (app/feedback/FeedbackDialog.js). Both show these two sentences.
+export const FEEDBACK_INTRO =
+  "Let us know about anything you find broken or confusing, or share any suggestions you have.";
+export const FEEDBACK_PRIVACY_NOTE =
+  "Your feedback will be read soon. Your IP address is not saved with it, and nothing that identifies you is saved unless you add your email.";
+// The pop-up's id, so a Feedback link can find it on the page and open it.
+export const FEEDBACK_DIALOG_ID = "feedback-dialog";
+
 // What the visitor is told when sending fails.
 export const TOO_MANY_MESSAGE = "Too many messages, try again in a few minutes.";
 export const COULD_NOT_SEND_MESSAGE = "Couldn't send right now.";
@@ -73,9 +86,22 @@ const SEND_TIMEOUT_MS = 15000;
  *               between pages inside the site doesn't update it.
  *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
 export function feedbackHref(currentPath) {
-  const page = withTrailingSlash(currentPath);
-  if (page === FEEDBACK_PATH || !FEEDBACK_PAGES.includes(page)) return FEEDBACK_PATH;
+  const page = pageFromPath(currentPath);
+  if (page === FEEDBACK_PATH) return FEEDBACK_PATH;
   return FEEDBACK_PATH + "?from=" + page;
+}
+
+/* [AI] Purpose: Name the page the visitor is on, for the team.
+ *      Does:    (path, fallback) -> one of FEEDBACK_PAGES. "/about" and
+ *               "/about/" both give "/about/". A path that isn't one of ours
+ *               gives the fallback, which is "/feedback/" unless the caller
+ *               asks for something else.
+ *      Context: Used by the pop-up, which knows the current page directly.
+ *               CWE-20: only a value from our own list is passed on.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+export function pageFromPath(path, fallback = FEEDBACK_PATH) {
+  const page = withTrailingSlash(path);
+  return FEEDBACK_PAGES.includes(page) ? page : fallback;
 }
 
 /* [AI] Purpose: Read which page the visitor came from, for the team.

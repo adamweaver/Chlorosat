@@ -30,7 +30,9 @@ site independent of `pipeline/`.
 
 - `/` is the lightweight landing page.
 - `/about/` explains the data and controls.
-- `/feedback/` is the feedback form. It posts to the feedback API.
+- `/feedback/` is the feedback form. It posts to the feedback API. The
+  header's Feedback link opens the same form as a pop-up over the current
+  page; the page itself is where a direct link lands.
 - `/map/` is represented by `app/map/page.js`, which intentionally returns
   `null`. The file is still required so Next.js creates the route.
 
@@ -152,7 +154,9 @@ connections.
 
 In the order things happen:
 
-1. `app/feedback/FeedbackForm.js` collects a topic, a message, an optional
+1. The form opens as a pop-up (`app/feedback/FeedbackDialog.js`, a browser
+   `<dialog>` rendered once beside the header) or on the `/feedback/` page.
+   Either way `app/feedback/FeedbackForm.js` collects a topic, a message, an optional
    contact line and two optional questions (why the visitor uses Chlorosat and
    how easy it is to use, 1 to 5), and sends them with `sendFeedback`
    (`lib/feedback.js`).

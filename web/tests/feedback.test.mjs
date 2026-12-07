@@ -26,6 +26,7 @@ import {
   TOO_MANY_MESSAGE,
   COULD_NOT_SEND_MESSAGE,
   feedbackHref,
+  pageFromPath,
   pageFromQuery,
   sendFeedback,
 } from "../src/lib/feedback.js";
@@ -70,6 +71,26 @@ test("feedbackHref correct: the link names the page it was clicked on", () => {
 test("feedbackHref incorrect: an unknown page is not passed on", () => {
   assert.equal(feedbackHref("/admin"), "/feedback/");
   assert.equal(feedbackHref("https://evil.example/"), "/feedback/");
+});
+
+// ---------------------------------------------------------------- pageFromPath
+
+test("pageFromPath correct: one of our pages is passed on, with its ending slash", () => {
+  assert.equal(pageFromPath("/map/"), "/map/");
+  assert.equal(pageFromPath("/about"), "/about/");
+  assert.equal(pageFromPath("/"), "/");
+});
+
+test("pageFromPath incorrect: an unknown path gives the fallback", () => {
+  assert.equal(pageFromPath("/admin"), "/feedback/");
+  assert.equal(pageFromPath("https://evil.example/"), "/feedback/");
+  assert.equal(pageFromPath("/admin", null), null); // the caller's own fallback
+});
+
+test("pageFromPath edge: no path at all is the home page", () => {
+  assert.equal(pageFromPath(""), "/");
+  assert.equal(pageFromPath(undefined), "/");
+  assert.equal(pageFromPath(null), "/");
 });
 
 test("feedbackHref edge: on the feedback page itself, and with no path", () => {

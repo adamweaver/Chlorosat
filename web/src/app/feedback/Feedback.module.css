@@ -39,14 +39,82 @@
   margin: 0 0 14px;
 }
 
-.feedbackCard a {
+.feedbackCard a,
+.dialog a {
   color: var(--brand-400);
 }
 
 .feedbackCard a:focus-visible,
-.feedbackCard h2:focus-visible {
+.feedbackCard h2:focus-visible,
+.dialog a:focus-visible,
+.dialog h2:focus-visible {
   outline: 2px solid var(--brand-200);
   outline-offset: 3px;
+}
+
+/* ---------- The pop-up (FeedbackDialog.js) ----------
+   [AI] Purpose: The same form in a panel over the current page.
+        Does:    A centered dark panel, at most as wide as the feedback page's
+        column and never taller than the screen; a long form scrolls inside
+        it. The browser centers an open <dialog> by itself and dims the page
+        behind it with ::backdrop.
+        Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+.dialog {
+  width: min(600px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 24px 28px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  background: #0d0f12;
+  color: #d7d9dc;
+  line-height: 1.6;
+}
+
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.dialog p {
+  margin: 0 0 14px;
+}
+
+/* The title on the left, "Close" on the right. */
+.dialogTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.dialogTop h2 {
+  margin: 0;
+  font-size: 22px;
+  color: #f2f3f5;
+}
+
+.dialogClose {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: none;
+  color: #f2f3f5;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.dialogClose:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dialogClose:focus-visible {
+  outline: 2px solid var(--brand-200);
+  outline-offset: 2px;
 }
 
 /* ---------- The form ---------- */
@@ -254,6 +322,10 @@
 @media (max-width: 640px), (max-height: 500px) {
   .feedbackPage {
     padding: 24px 20px;
+  }
+
+  .dialog {
+    padding: 18px 16px;
   }
 
   .feedbackCard h1 {
