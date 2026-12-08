@@ -1708,10 +1708,12 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
             'raster-contrast': ['interpolate', ['linear'], ['zoom'], 9, 0, 14, 0.25],
             'raster-fade-duration': 0
           } },
-        // Hidden until setCompare turns it on. One flat opacity (the slider's
-        // value) at every zoom, so the colors match the change legend.
+        // Hidden until setCompare turns it on. Same opacity as the one-year
+        // layer above (vegOpacityExpr): solid when zoomed far out, more
+        // see-through when zoomed in, so the satellite photo shows through.
+        // Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · was one flat opacity, fully solid at 100%
         { id: 'vegchange', type: 'raster', source: 'vegchange', layout: { visibility: 'none' }, paint: {
-            'raster-opacity': vegOpacityFactor,
+            'raster-opacity': vegOpacityExpr(vegOpacityFactor),
             'raster-fade-duration': 0
           } },
         ...REF_LAYERS
@@ -2197,10 +2199,11 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     averageNdvi,
 
     // Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · opacity and show/hide also apply to the change layer
+    // Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · both layers use the same opacity rule
     setOpacity(factor) {
       vegOpacityFactor = factor;
       map.setPaintProperty('veg', 'raster-opacity', vegOpacityExpr(factor));
-      map.setPaintProperty('vegchange', 'raster-opacity', factor);
+      map.setPaintProperty('vegchange', 'raster-opacity', vegOpacityExpr(factor));
     },
 
     setVegVisible(visible) {
