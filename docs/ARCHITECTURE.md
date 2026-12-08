@@ -61,6 +61,8 @@ performs all map-specific work:
 - Draws the Map basemap from OpenFreeMap vector tiles.
 - Draws the vegetation change layer when two years are compared (see
   [Vegetation change](#vegetation-change-compare-two-years)).
+- Averages the NDVI inside an outline the user draws (`averageNdvi`, see
+  [Region average](#region-average-drawn-outlines)).
 - Supplies search, movement, geolocation and basemap methods to the UI.
 
 “Satellite” and “Map” are two basemap presentations on the same MapLibre
@@ -110,6 +112,40 @@ the change layer uses the same OpenFreeMap water outlines as the one-year
 layer, because NASA's readings over open water are noise (before this, the
 Great Lakes were covered in colored squares). A pixel with no data in either
 year is also left clear.
+
+## Region average (drawn outlines)
+
+The **Add region** tool lets a user outline up to five areas on the globe and
+shows the average NDVI of the land inside each, for the year on screen or for
+both compared years. Like the change view, it is calculated in the browser
+from the NASA tiles the map already loads.
+
+In the order things happen:
+
+1. `controls/RegionPanel.js` holds the tool's state. While drawing,
+   `controls/useOutlineDrawing.js` turns clicks and drags into corners, and
+   `lib/map/regionOverlay.js` draws them on the map.
+2. The math in `lib/region.js` keeps every outline simple: no crossing
+   lines, never wider than half the globe, and edges across the date line go
+   the short way.
+3. On Finish, `buildBoundedRegions` checks the corners, and the engine's
+   `averageNdvi(points, year)` averages the land pixels whose center is
+   inside (`containsPoint`, `calculateRegionStats`). Water and missing data
+   are left out.
+4. The average is shown in the list (`controls/RegionRow.js`) and on a card
+   above the region on the globe (`controls/RegionLabel.js`), on a chip in
+   the map's NDVI color (`ndviChipColor`).
+
+Design choices:
+
+- **Complexity:** the math is plain functions in `lib/region.js` with unit
+  tests; the engine only reads tiles; the controls only display.
+- **Reliability:** each average reads at most 8 NASA tiles (a coarser zoom
+  for large outlines). Averages are worked out one at a time and remembered,
+  so changing back to a year is instant. A failed tile is skipped; a region
+  with nothing left shows "No data".
+- **Input validation:** `buildBoundedRegions` rejects corners that aren't
+  numbers or are out of range, and `averageNdvi` checks the year.
 
 ## Oklahoma first
 
@@ -260,6 +296,8 @@ Implemented:
 
 - Worldwide NDVI globe for one selected year.
 - Two-year comparison: gained / lost greenness with its own legend.
+- Average NDVI inside up to five drawn outlines, for one year or two compared
+  years.
 - Satellite and street basemaps.
 - Year, opacity and visibility controls.
 - Search, geolocation and map navigation.
@@ -269,7 +307,7 @@ Implemented:
 
 Not implemented:
 
-- Statistics.
+- Statistics beyond the drawn-outline average (e.g. trends, downloads).
 - Visible-light vegetation detection.
 - Method selection.
 - Pipeline-fed map layers.
