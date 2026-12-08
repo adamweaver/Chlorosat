@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "../Globe.module.css";
 import {
   buildBoundedRegions, wrapLng, unwrapLng, spanTooWide, ringIsSimple, pathIsSimple, placeCorner,
@@ -11,6 +12,7 @@ const FILL_ID = "chlorosat-region-fill";
 const LINE_ID = "chlorosat-region-line";
 const DRAFT_ID = "chlorosat-region-draft";
 const POINT_ID = "chlorosat-region-points";
+const NAME_MAX = 40;
 
 // [AI] Several regions at once, each with its own color on the map and in
 //      the list. Chosen to stay clear of the vegetation colors and of the
@@ -135,6 +137,8 @@ function removeRegionOverlay(map) {
   if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
 }
 
+const nameOf = (region) => (region.name && region.name.trim()) || `Region ${region.num}`;
+
 const fmt = (n) => n.toFixed(2);
 const signed = (d) => (Math.abs(d) < 0.005 ? "±0.00" : (d > 0 ? "+" : "−") + Math.abs(d).toFixed(2));
 
@@ -202,12 +206,25 @@ function describe(results, id, mapYear, compare) {
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · a region keeps its
  *               number, color and place in the list for good (also while and
  *               after being edited), so Edit always opens the one you picked;
- *               cancelling an edit leaves the region as it was */
+ *               cancelling an edit leaves the region as it was
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · the outline icon became
+ *               a labeled "+ Add region" button ("Cancel" while drawing), so
+ *               it's clear what it does
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · regions can be named
+ *               (click the name); on desktop the list of regions sits right
+ *               under the Data menu's header (listTarget), so it stays in
+ *               view with the menu closed; neater pencil and × buttons;
+ *               "Avg" in front of each average */
 /* [AI] onStatusChange (optional): reports { drawing, readout } up to MapApp
  *      whenever either changes - drawing keeps the Data menu open while
  *      corners are being placed, and readout (e.g. "Avg 0.50", "Change +0.06"
  *      or "3 regions"; null with no regions) appears in the menu's collapsed row. */
-export default function RegionPanel({ engine, mapYear, compare = null, onStatusChange }) {
+/* [AI] listTarget (optional): a page element to show the list of regions in
+ *      instead of under the button (React's createPortal keeps it part of
+ *      this component). MapApp passes the Data menu's slot under its header on
+ *      desktop, and nothing on phones. onStatusChange also reports `count`,
+ *      the number of regions. Edited: 2026-12-07 · Claude Opus 5.5 · requested by David */
+export default function RegionPanel({ engine, mapYear, compare = null, onStatusChange, listTarget = null }) {
   const [drawing, setDrawing] = useState(false);
   const [points, setPoints] = useState([]);
   const [regions, setRegions] = useState([]);
@@ -218,6 +235,8 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
   // The region being edited, if any: it stays in the list (marked
   // "Editing") and off the map until its outline is finished or cancelled.
   const [editingId, setEditingId] = useState(null);
+  // The region whose name is being typed, if any.
+  const [renamingId, setRenamingId] = useState(null);
   const editingRef = useRef(null);
   const pendingRef = useRef(new Set());
   // When the last real drag ended, so the click that follows it is ignored.
@@ -290,7 +309,7 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
       const used = new Set(current.map((r) => r.num));
       let num = 1;
       while (used.has(num)) num++;
-      const region = { id, num, color: REGION_COLORS[(num - 1) % REGION_COLORS.length], points: pts, flat };
+      const region = { id, num, name: "", color: REGION_COLORS[(num - 1) % REGION_COLORS.length], points: pts, flat };
       return [...current, region].sort((a, b) => a.num - b.num);
     });
     editingRef.current = null;
@@ -456,6 +475,11 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
     setDrawing(true);
   }
 
+  function renameRegion(id, name) {
+    setRegions((current) => current.map((r) => (r.id === id ? { ...r, name: name.trim().slice(0, NAME_MAX) } : r)));
+    setRenamingId(null);
+  }
+
   // Starting a new outline clears an old message.
   function startDrawing() {
     setNotice(null);
@@ -472,14 +496,97 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
     else if (d.kind === "empty") readout = "No data";
     else readout = compare ? `Change ${signed(d.change)}` : `Avg ${d.text}`;
   }
+  const count = regions.length;
   useEffect(() => {
-    if (onStatusChange) onStatusChange({ drawing, readout });
-  }, [onStatusChange, drawing, readout]);
+    if (onStatusChange) onStatusChange({ drawing, readout, count });
+  }, [onStatusChange, drawing, readout, count]);
 
   const full = regions.length >= MAX_REGIONS;
   const editingNum = editingId === null ? null : (regions.find((r) => r.id === editingId) || {}).num;
   const shownNotice = notice || (drawing && points.length >= 2 ? "tip" : null);
   const open = drawing || regions.length > 0 || shownNotice;
+
+  const regionList = regions.length > 0 ? (
+      <ul className={styles.regionList}>
+        {regions.map((region) => {
+          const n = region.num;
+          const isEditing = region.id === editingId;
+          const d = isEditing
+            ? { kind: "editing", text: "Editing…", label: `${nameOf(region)} is being edited` }
+            : describe(results, region.id, mapYear, compare);
+          const changeClass = d.change === undefined
+            ? ""
+            : Math.abs(d.change) < 0.005
+              ? styles.regionChangeFlat
+              : d.change > 0
+                ? styles.regionChangeGain
+                : styles.regionChangeLoss;
+          return (
+            <li key={region.num} className={`${styles.regionRow} ${isEditing ? styles.regionRowEditing : ""}`} title={d.label}>
+              <span className={styles.regionDot} style={{ background: region.color }} aria-hidden="true" />
+              {renamingId === region.id ? (
+                <input
+                  className={styles.regionNameInput}
+                  defaultValue={region.name}
+                  placeholder={`Region ${n}`}
+                  maxLength={NAME_MAX}
+                  aria-label={`Name for region ${n}`}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") renameRegion(region.id, e.currentTarget.value);
+                    if (e.key === "Escape") setRenamingId(null);
+                  }}
+                  onBlur={(e) => renameRegion(region.id, e.currentTarget.value)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className={styles.regionName}
+                  title="Click to rename"
+                  aria-label={`${nameOf(region)}. Click to rename.`}
+                  onClick={() => setRenamingId(region.id)}
+                >
+                  {nameOf(region)}
+                </button>
+              )}
+              <span className={styles.regionValue} role="status" aria-label={`${nameOf(region)}: ${d.label}`}>
+                {d.kind === "ready" && <span className={styles.regionAvg} aria-hidden="true">Avg</span>}
+                {d.text}
+              </span>
+              {d.change !== undefined && (
+                <span className={`${styles.regionChange} ${changeClass}`}>{signed(d.change)}</span>
+              )}
+              <button
+                type="button"
+                className={styles.regionRemove}
+                aria-label={`Edit ${nameOf(region)}`}
+                title={drawing ? "Finish the outline you're drawing first" : "Move this region's corners"}
+                disabled={drawing}
+                onClick={() => editRegion(region)}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M14.5 5.5l3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className={styles.regionRemove}
+                aria-label={`Remove ${nameOf(region)}`}
+                title="Remove this region"
+                disabled={isEditing}
+                onClick={() => removeRegion(region.id)}
+              >
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                </svg>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+  ) : null;
 
   return (
     <div className={`${styles.regionPanel} ${open ? styles.regionPanelOpen : ""}`}>
@@ -489,7 +596,7 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
           className={styles.regionToggle}
           aria-expanded={drawing}
           aria-controls="region-draw-panel"
-          aria-label={drawing ? (editingNum ? `Cancel editing region ${editingNum}` : "Cancel drawing") : "Draw region"}
+          aria-label={drawing ? (editingNum ? `Cancel editing region ${editingNum}` : "Cancel drawing") : "Add region"}
           disabled={!drawing && full}
           title={
             drawing
@@ -501,17 +608,19 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
           onClick={() => (drawing ? cancelDrawing() : startDrawing())}
         >
           {drawing ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
+            <>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+              Cancel
+            </>
           ) : (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M7 5 L18 8 L16 18 L5 15 Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-              <circle cx="7" cy="5" r="1.5" fill="currentColor" />
-              <circle cx="18" cy="8" r="1.5" fill="currentColor" />
-              <circle cx="16" cy="18" r="1.5" fill="currentColor" />
-              <circle cx="5" cy="15" r="1.5" fill="currentColor" />
-            </svg>
+            <>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 4 V20 M4 12 H20" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+              Add region
+            </>
           )}
         </button>
         {drawing && (
@@ -567,58 +676,7 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
           {NOTICES[shownNotice].text}
         </p>
       )}
-      {regions.length > 0 && (
-        <ul className={styles.regionList}>
-          {regions.map((region) => {
-            const n = region.num;
-            const isEditing = region.id === editingId;
-            const d = isEditing
-              ? { kind: "editing", text: "Editing…", label: `Region ${n} is being edited` }
-              : describe(results, region.id, mapYear, compare);
-            const changeClass = d.change === undefined
-              ? ""
-              : Math.abs(d.change) < 0.005
-                ? styles.regionChangeFlat
-                : d.change > 0
-                  ? styles.regionChangeGain
-                  : styles.regionChangeLoss;
-            return (
-              <li key={region.num} className={`${styles.regionRow} ${isEditing ? styles.regionRowEditing : ""}`} title={d.label}>
-                <span className={styles.regionDot} style={{ background: region.color }} aria-hidden="true" />
-                <span className={styles.regionName}>Region {n}</span>
-                <span className={styles.regionValue} role="status" aria-label={`Region ${n}: ${d.label}`}>
-                  {d.text}
-                </span>
-                {d.change !== undefined && (
-                  <span className={`${styles.regionChange} ${changeClass}`}>{signed(d.change)}</span>
-                )}
-                <button
-                  type="button"
-                  className={styles.regionRemove}
-                  aria-label={`Edit region ${n}`}
-                  title={drawing ? "Finish the outline you're drawing first" : "Move this region's corners"}
-                  disabled={drawing}
-                  onClick={() => editRegion(region)}
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M4 20h4L19 9l-4-4L4 16v4z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className={styles.regionRemove}
-                  aria-label={`Remove region ${n}`}
-                  title="Remove this region"
-                  disabled={isEditing}
-                  onClick={() => removeRegion(region.id)}
-                >
-                  ×
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {listTarget ? (regionList && createPortal(regionList, listTarget)) : regionList}
     </div>
   );
 }

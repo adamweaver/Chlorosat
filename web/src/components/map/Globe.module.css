@@ -828,10 +828,8 @@
   composes: panel;
   left: 16px;
   bottom: 172px;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
+  padding: 3px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
 }
@@ -845,24 +843,44 @@
   gap: 2px;
 }
 
+/* [AI] "+ Add region": a labeled green pill instead of the old outline icon
+ *      (David found the icon unclear). While drawing it reads "× Cancel" in
+ *      plain gray. Edited: 2026-12-07 · Claude Opus 5.5 · requested by David */
 .regionToggle {
-  width: 36px;
-  height: 36px;
+  height: 30px;
   margin: 0;
-  padding: 0;
+  padding: 0 12px 0 10px;
   flex-shrink: 0;
-  background: none;
-  border: none;
-  border-radius: 50%;
-  color: #f2f3f5;
+  background: rgba(46, 158, 99, 0.18);
+  border: 1px solid rgba(86, 194, 127, 0.55);
+  border-radius: 999px;
+  color: #a8e0be;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.regionToggle:hover:not(:disabled) {
+  background: rgba(46, 158, 99, 0.3);
+  border-color: #56c27f;
+}
+
+.regionToggle:focus-visible {
+  outline: 2px solid var(--brand-200, #a8e0be);
+  outline-offset: 2px;
 }
 
 .regionToggle[aria-expanded="true"] {
-  color: #56c27f;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #d7d9dc;
 }
 
 .regionDraw {
@@ -1743,11 +1761,7 @@
     backdrop-filter: none;
   }
 
-  .dataMenuRegion .regionToggle {
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
+  /* (The button keeps its own pill look in the menu.) */
 }
 
 @media (max-width: 640px), (max-height: 500px) {
@@ -1880,6 +1894,7 @@
 
 .regionTop {
   display: flex;
+  flex-wrap: wrap; /* Undo / Clear / Finish move to a second line if they don't fit */
   align-items: center;
   gap: 6px;
 }
@@ -1934,6 +1949,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Avg" in front of a region's number. */
+.regionAvg {
+  margin-right: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9aa0a8;
+}
+
 .regionChange {
   min-width: 42px;
   text-align: right;
@@ -1953,19 +1977,23 @@
   color: #9aa0a8;
 }
 
+/* Pencil and × buttons: round, with the icon dead center (an SVG, not the
+   "×" character, which sits low in its line). Edited: 2026-12-07 · Claude Opus 5.5 · requested by David */
 .regionRemove {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   padding: 0;
+  flex-shrink: 0;
   border: none;
   border-radius: 50%;
   background: none;
   color: #9aa0a8;
-  font: inherit;
-  font-size: 15px;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  transition: background-color 120ms, color 120ms;
 }
 
 .regionRemove:disabled {
@@ -1975,9 +2003,88 @@
 
 .regionRemove svg {
   display: block;
-  margin: auto;
 }
 
+
+/* [AI] A region's name: click to rename it.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.regionName {
+  min-width: 0;
+  max-width: 130px;
+  margin: 0;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: #d7d9dc;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.regionName:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.regionNameInput {
+  width: 130px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px 4px;
+  border: 1px solid rgba(86, 194, 127, 0.7);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f3f5;
+  font: inherit;
+  outline: none;
+}
+
+/* [AI] The Data menu's slot at its bottom, holding the list of regions so it
+ *      stays in view with the menu closed (DataMenu.js pinned). A thin line
+ *      sets it off from the sections above while the menu is open.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.dataMenuPinned {
+  box-sizing: border-box;
+  width: 100%; /* follows the menu as it widens and narrows */
+  padding: 0 14px 10px;
+  flex-shrink: 0;
+  border-top: 1px solid transparent;
+  /* Closing: wait and ease like the sections above. */
+  transition:
+    padding-top 0.32s cubic-bezier(0.22, 0.7, 0.25, 1) 0.12s,
+    border-color 0.2s ease 0.12s;
+}
+
+.dataMenuOpen .dataMenuPinned {
+  padding-top: 10px;
+  border-top-color: rgba(255, 255, 255, 0.08);
+  transition:
+    padding-top 0.32s cubic-bezier(0.22, 0.7, 0.25, 1),
+    border-color 0.25s ease;
+}
+
+.dataMenuPinned .regionList {
+  margin-top: 0;
+}
+
+/* [AI] With the menu closed the list is only for reading (hovering opens the
+ *      menu first), so the pencil and × fold away and the numbers slide to
+ *      the right edge; they fold back out as the menu opens.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.dataMenuPinned .regionRemove {
+  overflow: hidden;
+  transition: width 0.25s ease, margin 0.25s ease, opacity 0.2s ease;
+}
+
+.dataMenu:not(.dataMenuOpen) .dataMenuPinned .regionRemove {
+  width: 0;
+  margin-left: -8px; /* cancels the row's 8px gap before it */
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* The region whose corners are being moved. */
 .regionRowEditing .regionValue {
@@ -2006,5 +2113,10 @@
   .regionList,
   .regionNotice {
     padding-left: 8px;
+  }
+
+  /* 16px so iOS doesn't zoom in when the name box is tapped. */
+  .regionNameInput {
+    font-size: 16px;
   }
 }

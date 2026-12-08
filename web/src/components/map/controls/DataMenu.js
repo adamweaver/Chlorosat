@@ -35,7 +35,17 @@ const HEADER_EXTRA_WIDTH = 14 * 2 + 10 + 13 + 2;
  *               can't animate to "fit the content") */
 /* [AI] readout: the full badge text from RegionPanel ("Avg 0.50", "Change
  *      +0.06", "3 regions"). Edited: 2026-12-06 · Claude Opus 5.5 · requested by David */
-export default function DataMenu({ summary, readout, keepOpen = false, children }) {
+/* [AI] pinnedRef / pinned: a slot at the bottom of the menu that stays in
+ *      view with the menu closed (the sections above it fold away, so it
+ *      slides up under the header as the menu closes, and back down as it
+ *      opens). MapApp gives the slot to RegionPanel for its list
+ *      of regions; while it holds one (pinned), the closed menu is as narrow
+ *      as the header or the widest row (without its pencil and ×, which are
+ *      hidden then), whichever is wider, and the header's readout badge is
+ *      left out, since the list already shows the numbers.
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · closed width fits the list
+ *      Edited: 2026-12-07 · Claude Opus 5.5 · requested by David */
+export default function DataMenu({ summary, readout, keepOpen = false, pinnedRef = null, pinned = false, children }) {
   const { expanded: hovered, rootRef, rootProps, toggleFromTap } = useHoverExpand();
   // Open while a keyboard user has tabbed into the menu. Mouse clicks don't
   // count (they leave no :focus-visible), so a clicked slider doesn't hold
@@ -56,7 +66,41 @@ export default function DataMenu({ summary, readout, keepOpen = false, children 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const width = expanded ? OPEN_WIDTH : collapsedWidth;
+  // With a list in the slot: the widest row's own width. A row's parts keep
+  // their natural widths (only the gap before the number stretches), so
+  // adding them up gives the narrowest the row can be. Re-measured when the
+  // list changes (a region added, a number loaded, a rename).
+  const [slotEl, setSlotEl] = useState(null);
+  const [pinnedWidth, setPinnedWidth] = useState(0);
+  useEffect(() => {
+    if (!slotEl || typeof MutationObserver === 'undefined') return undefined;
+    const measure = () => {
+      let widest = 0;
+      for (const row of slotEl.querySelectorAll('li')) {
+        const parts = [...row.children].filter((el) => !el.classList.contains(styles.regionRemove));
+        const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        // scrollWidth: a name already squeezed by a narrow menu still counts
+        // at its full width (up to its own max-width).
+        const sum = parts.reduce((total, el) => {
+          const cap = parseFloat(getComputedStyle(el).maxWidth) || Infinity;
+          return total + Math.min(cap, Math.max(el.getBoundingClientRect().width, el.scrollWidth + 2));
+        }, 0);
+        widest = Math.max(widest, sum + gap * Math.max(0, parts.length - 1));
+      }
+      const pad = parseFloat(getComputedStyle(slotEl).paddingLeft) + parseFloat(getComputedStyle(slotEl).paddingRight);
+      setPinnedWidth(widest ? Math.ceil(widest + pad + 2) : 0); // 2: the panel's border
+    };
+    measure();
+    const mutations = new MutationObserver(measure);
+    mutations.observe(slotEl, { childList: true, subtree: true, characterData: true });
+    return () => mutations.disconnect();
+  }, [slotEl]);
+  const setSlot = (el) => {
+    setSlotEl(el);
+    if (typeof pinnedRef === 'function') pinnedRef(el);
+  };
+  const closedWidth = pinned && collapsedWidth ? Math.min(OPEN_WIDTH, Math.max(collapsedWidth, pinnedWidth)) : collapsedWidth;
+  const width = expanded ? OPEN_WIDTH : closedWidth;
 
   // The sections' full height, so the body can animate from 0 to it.
   const sectionsRef = useRef(null);
@@ -101,6 +145,13 @@ export default function DataMenu({ summary, readout, keepOpen = false, children 
       className={`${styles.dataMenu} ${expanded ? styles.dataMenuOpen : ''}`}
       style={width ? { width } : undefined}
       {...rootProps}
+      // A mouse leaving the menu also ends "keyboard" opening: a box typed
+      // into and then removed (a region's name) never reports losing focus,
+      // which would otherwise keep the menu stuck open.
+      onPointerLeave={(e) => {
+        rootProps.onPointerLeave(e);
+        if (e.pointerType === 'mouse') setKeyboardFocus(false);
+      }}
       onFocus={(e) => {
         if (e.target.matches && e.target.matches(':focus-visible')) setKeyboardFocus(true);
       }}
@@ -118,7 +169,7 @@ export default function DataMenu({ summary, readout, keepOpen = false, children 
         <span ref={headerContentRef} className={styles.dataMenuHeaderContent}>
           <span className={styles.dataMenuTitle}>Data</span>
           <span className={styles.dataMenuSummary}>{summary}</span>
-          {readout && <span className={styles.dataMenuReadout}>{readout}</span>}
+          {readout && !pinned && <span className={styles.dataMenuReadout}>{readout}</span>}
         </span>
         <svg className={styles.dataMenuChevron} width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -134,6 +185,7 @@ export default function DataMenu({ summary, readout, keepOpen = false, children 
       >
         <div ref={sectionsRef} className={styles.dataMenuSections}>{children}</div>
       </div>
+      <div ref={setSlot} className={pinned ? styles.dataMenuPinned : undefined} />
     </div>
   );
 }
