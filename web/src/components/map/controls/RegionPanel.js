@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import * as maplibregl from "maplibre-gl";
 import styles from "../Globe.module.css";
+import { ndviChipColor } from "@/lib/map/heatColors";
 import {
   buildBoundedRegions, wrapLng, unwrapLng, spanTooWide, ringIsSimple, pathIsSimple, placeCorner,
 } from "@/lib/region";
@@ -144,10 +146,12 @@ const signed = (d) => (Math.abs(d) < 0.005 ? "±0.00" : (d > 0 ? "+" : "−") + 
 
 /* [AI] Purpose: What one region shows: its average for the year on the map,
  *               or, while comparing, both years' averages and the change.
- *      Does:    (results, id, mapYear, compare) -> { text, change, kind, label }
- *               where kind is "loading", "empty" or "ready" and change (only
+ *      Does:    (results, id, mapYear, compare) -> { text, values, change, kind, label }
+ *               where kind is "loading", "empty" or "ready", values (only when
+ *               ready) are the averages shown, one or two, and change (only
  *               when comparing) is the signed difference, end minus start.
- *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
+ *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by Lucas · values, for the colored chips */
 function describe(results, id, mapYear, compare) {
   if (!compare) {
     const r = results[`${id}|${mapYear}`];
@@ -156,6 +160,7 @@ function describe(results, id, mapYear, compare) {
     return {
       kind: "ready",
       text: fmt(r.mean),
+      values: [r.mean],
       label: `Average vegetation health ${fmt(r.mean)} for mid-August ${r.year}. Water and missing data are left out.`,
     };
   }
@@ -168,9 +173,92 @@ function describe(results, id, mapYear, compare) {
   return {
     kind: "ready",
     text: `${fmt(a.mean)} → ${fmt(b.mean)}`,
+    values: [a.mean, b.mean],
     change,
     label: `Average vegetation health ${fmt(a.mean)} in ${compare.start} and ${fmt(b.mean)} in ${compare.end}, a change of ${signed(change)}. Water and missing data are left out.`,
   };
+}
+
+/* [AI] Purpose: Show a region's average(s) so the color says how green it is
+ *               before you read the number: 0.1 sits on a red chip, 0.7 on green.
+ *      Does:    info from describe() -> one chip, or "chip → chip" while
+ *               comparing years. Each chip is filled with the map's NDVI color
+ *               for that value (ndviChipColor). Loading / no data / editing
+ *               show their plain text instead.
+ *      Context: Used by the region list and RegionLabel, so both match.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by Lucas */
+function AverageValue({ info }) {
+  if (info.kind !== "ready" || !info.values) return info.text;
+  return info.values.map((value, i) => {
+    const color = ndviChipColor(value);
+    return (
+      <span key={i} className={styles.ndviChipGroup}>
+        {i > 0 && <span className={styles.ndviArrow}>→</span>}
+        <span className={styles.ndviChip} style={{ background: color.background, color: color.text }}>
+          {fmt(value)}
+        </span>
+      </span>
+    );
+  });
+}
+
+/* [AI] Purpose: A small card floating above each finished region on the
+ *               globe, showing its average green score, so the number sits
+ *               right next to the area it describes.
+ *      Does:    Pins a MapLibre Marker at the top-centre of the region's
+ *               bounding box (highest corner, halfway between its west and
+ *               east edges) and draws the card into it with createPortal.
+ *               `info` is what describe() returns, so the card always shows
+ *               the same numbers as the region list.
+ *      Context: Clicks pass through the card (pointer-events: none in
+ *               .regionLabel), so it never blocks drawing or panning. It is
+ *               aria-hidden: the region list already announces the same values.
+ *               Longitudes in region.points are unwrapped (see unwrapLng), so
+ *               the centre of an outline across the date line is still right.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by Lucas */
+function RegionLabel({ map, region, info }) {
+  // The element MapLibre moves around the globe. Made once per label.
+  const [element] = useState(() => {
+    const div = document.createElement("div");
+    div.className = styles.regionLabel;
+    div.setAttribute("aria-hidden", "true");
+    return div;
+  });
+
+  const lngs = region.points.map((p) => p.lng);
+  const lng = wrapLng((Math.min(...lngs) + Math.max(...lngs)) / 2);
+  const lat = Math.max(...region.points.map((p) => p.lat));
+
+  useEffect(() => {
+    const marker = new maplibregl.Marker({ element, anchor: "bottom", offset: [0, -6] })
+      .setLngLat([lng, lat])
+      .addTo(map);
+    return () => marker.remove();
+  }, [map, element, lng, lat]);
+
+  return createPortal(
+    <div className={styles.regionLabelCard} style={{ borderColor: region.color }}>
+      <span className={styles.regionDot} style={{ background: region.color }} />
+      <span className={styles.regionLabelName}>{nameOf(region)}</span>
+      <span className={styles.regionValue}>
+        {info.kind === "ready" && info.change === undefined && <span className={styles.regionAvg}>Avg</span>}
+        <AverageValue info={info} />
+      </span>
+      {info.change !== undefined && (
+        <span className={`${styles.regionChange} ${changeClassOf(info.change)}`}>{signed(info.change)}</span>
+      )}
+    </div>,
+    element,
+  );
+}
+
+/* [AI] Purpose: The CSS class for a change value: gain, loss or (under
+ *               ±0.005, which rounds to ±0.00) flat. Shared by the list and
+ *               the map label. Written: 2026-12-07 · Claude Opus 5.5 · requested by Lucas */
+function changeClassOf(change) {
+  if (change === undefined) return "";
+  if (Math.abs(change) < 0.005) return styles.regionChangeFlat;
+  return change > 0 ? styles.regionChangeGain : styles.regionChangeLoss;
 }
 
 /* [AI] Purpose: The control for outlining regions on the globe.
@@ -214,7 +302,11 @@ function describe(results, id, mapYear, compare) {
  *               (click the name); on desktop the list of regions sits right
  *               under the Data menu's header (listTarget), so it stays in
  *               view with the menu closed; neater pencil and × buttons;
- *               "Avg" in front of each average */
+ *               "Avg" in front of each average
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by Lucas · a label card
+ *               above each finished region on the globe (RegionLabel)
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by Lucas · each average sits on
+ *               a chip in the map's NDVI color (AverageValue) */
 /* [AI] onStatusChange (optional): reports { drawing, readout } up to MapApp
  *      whenever either changes - drawing keeps the Data menu open while
  *      corners are being placed, and readout (e.g. "Avg 0.50", "Change +0.06"
@@ -514,15 +606,13 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
           const d = isEditing
             ? { kind: "editing", text: "Editing…", label: `${nameOf(region)} is being edited` }
             : describe(results, region.id, mapYear, compare);
-          const changeClass = d.change === undefined
-            ? ""
-            : Math.abs(d.change) < 0.005
-              ? styles.regionChangeFlat
-              : d.change > 0
-                ? styles.regionChangeGain
-                : styles.regionChangeLoss;
+          const changeClass = changeClassOf(d.change);
           return (
-            <li key={region.num} className={`${styles.regionRow} ${isEditing ? styles.regionRowEditing : ""}`} title={d.label}>
+            <li
+              key={region.num}
+              className={`${styles.regionRow} ${isEditing ? styles.regionRowEditing : ""} ${compare ? styles.regionRowCompare : ""}`}
+              title={d.label}
+            >
               <span className={styles.regionDot} style={{ background: region.color }} aria-hidden="true" />
               {renamingId === region.id ? (
                 <input
@@ -552,7 +642,7 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
               )}
               <span className={styles.regionValue} role="status" aria-label={`${nameOf(region)}: ${d.label}`}>
                 {d.kind === "ready" && <span className={styles.regionAvg} aria-hidden="true">Avg</span>}
-                {d.text}
+                <AverageValue info={d} />
               </span>
               {d.change !== undefined && (
                 <span className={`${styles.regionChange} ${changeClass}`}>{signed(d.change)}</span>
@@ -677,6 +767,17 @@ export default function RegionPanel({ engine, mapYear, compare = null, onStatusC
         </p>
       )}
       {listTarget ? (regionList && createPortal(regionList, listTarget)) : regionList}
+      {/* A label above each finished region on the globe (hidden while it's being edited). */}
+      {engine && engine.map && regions
+        .filter((region) => region.id !== editingId)
+        .map((region) => (
+          <RegionLabel
+            key={region.num}
+            map={engine.map}
+            region={region}
+            info={describe(results, region.id, mapYear, compare)}
+          />
+        ))}
     </div>
   );
 }
