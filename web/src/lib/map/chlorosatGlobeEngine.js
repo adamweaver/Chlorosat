@@ -550,6 +550,9 @@ function fillNdviGaps(vals, size, passes) {
 // "landcover" polygons of class wetland (marsh, swamp, tidal flats...).
 // Each is a list of features, each feature a list of rings, each ring a
 // flat [x0, y0, x1, y1, ...] array in tile units (0..extent).
+// TODO(demo) Lucas, CS-073: the CWE-125 fix (out-of-bounds read) planned for
+// this function, size checks that reject a cut-off tile, is not written yet.
+// See AGENTS.md, "Before the final demo".
 function parseMvtWater(bytes) {
   let pos = 0;
   const varint = () => {

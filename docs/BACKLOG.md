@@ -14,7 +14,7 @@ the row to **Done** with the PR number (`main` only takes changes through PRs).
   In sprint views (*Who's doing what* and the [sprint files](scrum/)), ⏸ marks a task that was
   **delayed**: planned for that sprint, not finished, and carried over.
 
-*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06. On 2026-12-07: CS-069 done and "Working now" brought up to date.*
+*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06. On 2026-12-07: CS-069 done, CS-070 to CS-073 added, and "Working now" brought up to date.*
 
 ## Working now
 
@@ -90,6 +90,17 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-065 | Region average follows the map's data rules | Lucas | S | Outlines over city no-data areas, failed NASA tiles or very large areas give a value consistent with the map, or the readout says what was left out; gap-filled pixels are left out or disclosed | ○ Found reviewing #21: the average skips no-data pixels the map paints as bare, keeps negative NDVI the map paints as 0, includes gap-filled pixels and silently skips failed tiles |
 | CS-066 | Aquatic (algae / chlorophyll) layer | David | C | The team decides on the new data source ([decision gate](#decision-gates)). If kept: a PR from an up-to-date branch passes CI and the layer names its source and resolution. If dropped: the branch is deleted | ○ Needs a team decision. Draft branch `feature/algae-bloom` (Oct 14), no PR, behind `main` |
 | CS-067 | Repo docs match the repo after #18–#24 | Carter | S | The AGENTS.md repo map lists `web/tests/` and AGENTS.md no longer calls every sprint file historical; SETUP.md and `web/package.json` give the real Node.js minimum (22.13); ARCHITECTURE and UML mention the year check (`plotGivenYear`) and the unit tests | ○ |
+
+### Security fixes from the class activity (CWE)
+
+One per member, for the final demo on Dec 9. Status checked against `main` on Dec 7. Adam's (CWE-20, input checks for comparing two years) is done in #26.
+
+| ID | Task | Owner | Pri | Done when | Status |
+|---|---|---|---|---|---|
+| CS-070 | CWE-79 (cross-site scripting): lint rule, tests and example | Carter | M | Branch `fix/cwe-79-xss` is updated from `main`, passes CI and is merged | ○ Branch has 4 commits from Nov 22; not merged |
+| CS-071 | CWE-390 (error detected without action): warn when a search alias lookup fails | Kevin | M | The warning in `geocode.js` names the CWE in a comment, logs the real error, and has a unit test | ◐ Warning merged (#32). No comment names the CWE; `err` is not defined where it is logged (the `.catch` takes no argument) |
+| CS-072 | CWE-770 (no limits or throttling): wait for a pause in typing before searching | David | M | The 300 ms delay in `SearchBar.js` names the CWE in a comment | ◐ Delay on `main`; no comment names the CWE |
+| CS-073 | CWE-125 (out-of-bounds read): size checks in `parseMvtWater` | Lucas | M | The checks are merged with a unit test for a cut-off tile | ○ Not in any branch yet |
 
 ## Done
 | ID | Task | Owner | Done when | PR |
