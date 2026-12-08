@@ -5,8 +5,9 @@
 Make vegetation health easy to see and understand for people who are not GIS
 experts.
 
-The current product is a worldwide viewer of NASA MODIS NDVI. It can compare
-two years, but it is not yet a statistics tool.
+The current product is a worldwide viewer of NASA MODIS NDVI that opens on
+Oklahoma. It can compare two years and average a drawn area, but it is not
+yet a full statistics tool.
 
 ## Audience
 

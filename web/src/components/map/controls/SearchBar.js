@@ -95,6 +95,9 @@ export default function SearchBar({ engine, menuOpen = false, onMenuToggle, onSe
     return center ? { lng: center.lng, lat: center.lat, zoom: map.getZoom() } : null;
   }
 
+  // TODO(demo) David, CS-072: this delay is the CWE-770 fix (no limits or
+  // throttling). Name the CWE here in a comment so it can be found. See
+  // AGENTS.md, "Before the final demo".
   // Debounced as-you-type lookup - waits for a short pause in typing so it
   // doesn't fire a request per keystroke, and only searches once there's
   // enough text to narrow things down at all.
