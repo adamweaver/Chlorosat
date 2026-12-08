@@ -2,11 +2,12 @@
 
 import styles from "../Globe.module.css";
 import useHoverExpand from "./useHoverExpand";
+import PointSlider from "./PointSlider";
 
 /* [AI] Purpose: Choose which annual NASA NDVI layer the globe displays.
  *      Does: Renders a discrete slider over the years supplied by MapApp.
  *      `availableYears` can disable missing years if the source list later
- *      becomes sparse; today MapApp supplies every year from 2019–2026.
+ *      becomes sparse; today MapApp supplies every year from 2014–2026.
  *      Was a permanently-open panel; David asked for it to collapse down
  *      to just the current year and pop the slider open on hover (same
  *      idea as BaseMapToggle), with the header always reading "Year 2025"
@@ -38,15 +39,29 @@ import useHoverExpand from "./useHoverExpand";
  *      (only their dots take clicks), so each still works with the keyboard
  *      and a screen reader. A dot can't reach or pass the other one: the
  *      start always stays before the end, which validateYearRange requires.
- *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David */
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Carter · the track and
+ *               labels (one dot or two) are now drawn by PointSlider.js, which
+ *               fits 2014-2026 by labelling every other year */
 export default function YearSelector({ years, year, availableYears, onChange, onHoverChange, range = null, inMenu = false }) {
   const hover = useHoverExpand(inMenu ? undefined : onHoverChange);
   const expanded = inMenu || hover.expanded;
   const { rootRef, rootProps, toggleFromTap } = inMenu ? { rootRef: undefined, rootProps: {}, toggleFromTap: undefined } : hover;
-  const index = years.indexOf(year);
-  const last = years.length - 1;
-  const startIndex = range ? Math.max(0, years.indexOf(range.start)) : 0;
-  const endIndex = range ? Math.max(startIndex + 1, years.indexOf(range.end)) : last;
+
+  const lastYearIndex = years.length - 1;
+  const yearPoints = years.map((yearText) => ({ short: yearText }));
+  const yearIndexesWithoutData = years.flatMap((yearText, yearIndex) => (availableYears.includes(yearText) ? [] : [yearIndex]));
+  const selectedYearIndex = years.includes(year) ? years.indexOf(year) : lastYearIndex;
+
+  const compareStartIndex = range ? Math.max(0, years.indexOf(range.start)) : 0;
+  const compareEndIndex = range ? Math.max(compareStartIndex + 1, years.indexOf(range.end)) : lastYearIndex;
+  const compareIndexRange = range && {
+    start: compareStartIndex,
+    end: compareEndIndex,
+    onChange: (startIndex, endIndex) => range.onChange(years[startIndex], years[endIndex]),
+    startAriaLabel: 'Compare from year',
+    endAriaLabel: 'Compare to year',
+  };
 
   return (
     <div
@@ -64,78 +79,15 @@ export default function YearSelector({ years, year, availableYears, onChange, on
         </svg>
       </div>
       <div className={styles.yearPanelBody}>
-        {/* One fixed-size slot for either timeline, so switching between the
-            single dot and the two compare dots moves nothing. */}
-        <div className={styles.yearTrack}>
-        {range ? (
-          <div
-            className={styles.yearRange}
-            style={{ '--from': startIndex / last, '--to': endIndex / last }}
-          >
-            <div className={styles.yearRangeFill} />
-            <input
-              type="range"
-              className={styles.yearRangeInput}
-              aria-label="Compare from year"
-              min={0}
-              max={last}
-              step={1}
-              value={startIndex}
-              onChange={(e) => {
-                const i = Math.min(Number(e.target.value), endIndex - 1);
-                range.onChange(years[i], years[endIndex]);
-              }}
-            />
-            <input
-              type="range"
-              className={styles.yearRangeInput}
-              aria-label="Compare to year"
-              min={0}
-              max={last}
-              step={1}
-              value={endIndex}
-              onChange={(e) => {
-                const i = Math.max(Number(e.target.value), startIndex + 1);
-                range.onChange(years[startIndex], years[i]);
-              }}
-            />
-          </div>
-        ) : (
-          <input
-            type="range"
-            className={styles.yearSlider}
-            min={0}
-            max={years.length - 1}
-            step={1}
-            value={index === -1 ? years.length - 1 : index}
-            onChange={(e) => onChange(years[Number(e.target.value)])}
-          />
-        )}
-        </div>
-        <div className={styles.yearLabels}>
-          {years.map((y, i) => {
-            const hasData = availableYears.includes(y);
-            const active = range ? i === startIndex || i === endIndex : y === year;
-            if (range && !active && i > startIndex && i < endIndex) {
-              return <span key={y} data-label={y} className={styles.yearLabelInRange}>{y}</span>;
-            }
-            return (
-              <span
-                key={y}
-                data-label={y}
-                className={
-                  active
-                    ? styles.yearLabelActive
-                    : hasData
-                      ? undefined
-                      : styles.yearLabelDisabled
-                }
-              >
-                {y}
-              </span>
-            );
-          })}
-        </div>
+        <PointSlider
+          points={yearPoints}
+          value={selectedYearIndex}
+          onChange={(yearIndex) => onChange(years[yearIndex])}
+          range={compareIndexRange}
+          labelEvery={2}
+          disabled={yearIndexesWithoutData}
+          ariaLabel="Select year"
+        />
       </div>
     </div>
   );

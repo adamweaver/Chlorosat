@@ -25,7 +25,7 @@ const impl = process.env.SEARCH_IMPL === "stub"
   : "../src/lib/map/plotGivenYear.js";
 const { plotYearData } = await import(impl);
 
-// One year outside each end of the range ("2018" and "2027").
+// One year outside each end of the range ("2013" and "2027").
 const BEFORE_FIRST = String(Number(MIN_YEAR) - 1);
 const AFTER_LAST = String(Number(MAX_YEAR) + 1);
 

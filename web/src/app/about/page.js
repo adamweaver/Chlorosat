@@ -29,7 +29,7 @@ export default function About() {
           <h1>About Chlorosat</h1>
           <p>
             Chlorosat shows how green the land is, anywhere on Earth, on a 3D
-            globe of satellite photos. Pick one year from 2019 to 2026, then
+            globe of satellite photos. Pick one year from 2014 to 2026, then
             zoom in on any place to look closer. You can also compare two years
             to see where the land got greener or less green. Chlorosat does not
             yet calculate regional statistics.
@@ -59,7 +59,7 @@ export default function About() {
           <h2>Using the map</h2>
           <ul>
             <li>
-              <strong>Year:</strong> slide to pick a year from 2019 to 2026.
+              <strong>Year:</strong> slide to pick a year from 2014 to 2026.
               The map loads it once you stop sliding, and the satellite photos
               change to that year too.
             </li>

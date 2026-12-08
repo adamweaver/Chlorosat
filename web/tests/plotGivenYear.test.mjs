@@ -4,7 +4,7 @@
  *            Used by setYear() in the globe engine.
  *            Valid year -> "YYYY-08-13". Invalid year -> null.
  * Equivalence partitions (CS 3203, Chapter 9, Table 9.4):
- *   Correct:   a year the app offers (MIN_YEAR-MAX_YEAR, 2019-2026), as
+ *   Correct:   a year the app offers (MIN_YEAR-MAX_YEAR, 2014-2026), as
  *              text or a number -> "YYYY-08-13" for that year.
  *   Incorrect: a year far outside the range (1800, 3000, negative) or text
  *              that is not a year -> null.
@@ -28,7 +28,7 @@ const impl = process.env.SEARCH_IMPL === "stub"
   : "../src/lib/map/plotGivenYear.js";
 const { plotGivenYear } = await import(impl);
 
-// One year outside each end of the range ("2018" and "2027").
+// One year outside each end of the range ("2013" and "2027").
 const BEFORE_FIRST = String(Number(MIN_YEAR) - 1);
 const AFTER_LAST = String(Number(MAX_YEAR) + 1);
 
@@ -48,6 +48,10 @@ describe("plotGivenYear: the whole feature (year in, map date out)", () => {
       assert.equal(plotGivenYear(year), `${year}-08-13`, `"${year}" should give ${year}-08-13`);
       assert.equal(plotGivenYear(Number(year)), `${year}-08-13`, `${year} should give ${year}-08-13`);
     }
+  });
+
+  test(`TC1.4 Correct: the earliest year "2014" gives the map dated 2014-08-13`, () => {
+    assert.equal(plotGivenYear("2014"), "2014-08-13");
   });
 
   // ---- Incorrect ----

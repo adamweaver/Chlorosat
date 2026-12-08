@@ -4,15 +4,21 @@
  *      a bad year (e.g. "abc" or 2031) produced a date NASA has no tiles for
  *      and the vegetation layer went blank.
  *      Does:    year (string or whole number) -> "YYYY-08-13" for a year the
- *               app offers (NDVI_YEARS, 2019-2026), otherwise null.
+ *               app offers (NDVI_YEARS, 2014-2026), otherwise null.
  *      Context: Mid-August composite, one per year (docs/PRINCIPLES.md).
- *               Used by setYear() in chlorosatGlobeEngine.js. MapApp.js has
- *               its own copy of the year list (YEARS); keep the two in sync.
+ *               Used by setYear() in chlorosatGlobeEngine.js, and by MapApp.js
+ *               as the year slider's list.
  *               Tests: tests/plotGivenYear.test.mjs, tests/selectYear.test.mjs,
  *               tests/plotYearData.test.mjs.
- *      Written: 2026-10-12 · Claude Opus 5.5 · requested by David */
-export const NDVI_YEARS = ['2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'];
-// First and last offered years ("2019" and "2026"), read from the list so
+ *      Written: 2026-10-12 · Claude Opus 5.5 · requested by David
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Carter · years start at 2014 */
+// A year is offered once NASA's mid-August NDVI composite and an Esri Wayback
+// satellite release both exist for it (2014-2018 checked 2026-12-07).
+export const NDVI_YEARS = [
+  '2014', '2015', '2016', '2017', '2018', '2019', '2020',
+  '2021', '2022', '2023', '2024', '2025', '2026',
+];
+// First and last offered years ("2014" and "2026"), read from the list so
 // they always match it.
 export const MIN_YEAR = NDVI_YEARS[0];
 export const MAX_YEAR = NDVI_YEARS[NDVI_YEARS.length - 1];
