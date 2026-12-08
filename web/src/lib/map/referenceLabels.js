@@ -20,6 +20,8 @@
 //      Written: 2026-09-24 · Claude Opus 5.5 · requested by David
 //      Ported:  2026-09-30 · Claude Opus 5.5 (for David) · from chlorosat-map-demo app/lib/referenceLabels.js
 
+import { OKLAHOMA_BORDER_LAYER } from './oklahoma.js';
+
 export const REF_SOURCE_ID = 'ref';
 
 /* [AI] Purpose: Labels the map tiles are missing, added by hand.
@@ -116,6 +118,9 @@ const ITALIC = ['Noto Sans Italic'];
 
 const LAND_BOUNDARY = ['!=', ['get', 'maritime'], 1];
 
+// Oklahoma's own, slightly thicker border line is defined in ./oklahoma.js.
+// It sits right after the state borders below, so it is drawn on top of them.
+
 export const REF_LAYERS = [
   {
     id: 'ref-boundary-state',
@@ -131,6 +136,7 @@ export const REF_LAYERS = [
       'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.4, 8, 1.1]
     }
   },
+  OKLAHOMA_BORDER_LAYER,
   {
     id: 'ref-boundary-country',
     type: 'line',

@@ -23,7 +23,8 @@
 import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
-import { plotGivenYear } from './plotGivenYear';
+import { plotGivenYear, NDVI_YEARS } from './plotGivenYear';
+import { START_VIEW_BOUNDS, OKLAHOMA_BOUNDS, OKLAHOMA_BORDER_SOURCE_ID, OKLAHOMA_BORDER_SOURCE } from './oklahoma';
 import { selectYearRange, calculateDataChange, removeWater, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
 
@@ -822,6 +823,7 @@ const MAP_LAYERS = [
 // switchBasemap restores the originals for satellite.
 const LIGHT_MAP_LABEL_PAINT = MAP_THEME !== 'light' ? {} : {
   'ref-boundary-state': { 'line-color': '#b39fb8' },
+  'ref-boundary-oklahoma': { 'line-color': '#7a5c82' },
   'ref-boundary-country': { 'line-color': '#9e7fa6' },
   'ref-water-name': { 'text-color': '#4a7c9b', 'text-halo-color': 'rgba(255, 255, 255, 0.8)' },
   'ref-water-name-lake': { 'text-color': '#4a7c9b', 'text-halo-color': 'rgba(255, 255, 255, 0.8)' },
@@ -1492,6 +1494,11 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     return emptyTileResponse();
   });
 
+  // The tile level (z) of the first vegetation tile MapLibre asked for, which
+  // is the level the start view shows on this screen. Used by
+  // downloadOklahomaTilesFirst. Edited: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+  let startViewTileZoom = null;
+
   maplibregl.addProtocol('veg', async (params) => {
     const cacheKey = params.url;
     const cached = tileResultCache.get(cacheKey);
@@ -1505,6 +1512,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     tileStarted();
     try {
       const [z, xRaw, y] = params.url.replace('veg://', '').split('/').map(Number);
+      if (startViewTileZoom === null) startViewTileZoom = z;
       const x = wrapX(xRaw, z);
       const bitmap = await buildVegTileBitmap(z, x, y);
       // Failed fetches aren't cached, so a transient network blip doesn't
@@ -1770,15 +1778,18 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
   //      globe renders ~640px across, and its size doubles per zoom level,
   //      so this picks the zoom that makes it ~90% of the map area's
   //      shorter side - capped at 2.1, so desktop looks exactly as before.
-  //      Used for the first view and by recenter().
+  //      Used for the lowest zoom allowed and by flyToGlobe().
   //      Written: 2026-09-25 · Claude Opus 5.5 · requested by David
+  //      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the map no longer
+  //               opens on the whole globe: the first view and recenter() use
+  //               START_VIEW_BOUNDS (./oklahoma.js). Zooming out still reaches this size.
   const DESKTOP_HOME_ZOOM = 2.55;
   function homeZoom() {
     const shortSide = Math.min(container.clientWidth, container.clientHeight) || 800;
     const fit = DESKTOP_HOME_ZOOM + Math.log2((0.9 * shortSide) / 640);
     return Math.min(DESKTOP_HOME_ZOOM, fit);
   }
-  const initialZoom = homeZoom();
+  const wholeGlobeZoom = homeZoom();
 
   const map = new maplibregl.Map({
     container,
@@ -1792,12 +1803,12 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     // Resizing is handled below (smoothResize), not by MapLibre's own
     // watcher, which only caught up with the window a few times a second.
     trackResize: false,
-    // David wants the globe to load at roughly this size and not let
+    // David wants the whole globe to show at roughly this size and not let
     // zooming out shrink it much past that - minZoom sits just a touch
-    // below the initial zoom so there's a little room to back out, not
+    // below the whole-globe zoom so there's a little room to back out, not
     // enough to shrink the globe down small in the starfield. Same 0.3 of
     // room below the home zoom on a phone, where that starts lower.
-    minZoom: Math.min(1.8, initialZoom - 0.3),
+    minZoom: Math.min(1.8, wholeGlobeZoom - 0.3),
     // The Esri World Imagery basemap only guarantees real tiles worldwide
     // up to about this level - zoom in further almost anywhere and the
     // view would be almost all enlarged fill-in tiles (see the esrisat
@@ -1844,7 +1855,9 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
         // names of its own); switchBasemap only recolors them.
         [REF_SOURCE_ID]: REF_SOURCE,
         // Hand-placed labels the tiles lack (e.g. Hawaii); see referenceLabels.js.
-        [REF_EXTRA_SOURCE_ID]: REF_EXTRA_SOURCE
+        [REF_EXTRA_SOURCE_ID]: REF_EXTRA_SOURCE,
+        // Oklahoma's outline, for its slightly thicker border; see oklahoma.js.
+        [OKLAHOMA_BORDER_SOURCE_ID]: OKLAHOMA_BORDER_SOURCE
       },
       layers: [
         { id: 'earth-backdrop', type: 'background', paint: { 'background-color': '#25382a' } },
@@ -1874,8 +1887,9 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
         'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0]
       }
     },
-    center: [-97.475, 20],
-    zoom: initialZoom
+    // Opens on Oklahoma and its neighbours (see oklahoma.js). MapLibre works
+    // out the center and zoom that fit this box on the screen.
+    bounds: START_VIEW_BOUNDS
   });
   registerCityDot(map);
   //#endregion
@@ -2020,6 +2034,49 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
   //      go first and prefetch just uses the quiet time afterwards.
   //      Written: 2026-09-24 · Claude Opus 5.5 · requested by David
   map.on('idle', () => schedulePrefetch());
+
+  /* [AI] Purpose: Oklahoma is the area Chlorosat is mainly about, so its
+   *               vegetation data should be ready before any other region's.
+   *      Does:    Once the first view has finished loading, downloads NASA's
+   *               vegetation tiles covering Oklahoma for every offered year,
+   *               one at a time, into the browser's tile store (see
+   *               fetchNasaTile). After that, moving the Year slider or
+   *               turning on Compare years over Oklahoma needs no download.
+   *               On a laptop that is 12 tiles per year, about 5 MB for all
+   *               eight years (fewer on a phone). Tiles already stored are
+   *               not downloaded again, so later visits cost nothing.
+   *               Skipped when the browser's data saver is on.
+   *      Context: The map also opens on Oklahoma (START_VIEW_BOUNDS), so the
+   *               tiles on screen are requested first by MapLibre itself.
+   *               The tiles downloaded are at the level the start view shows
+   *               on this screen (startViewTileZoom), but never closer than
+   *               OKLAHOMA_MAX_TILE_ZOOM, which keeps the download small on
+   *               very large monitors. A failed download is skipped: this
+   *               only saves time later and is never needed to draw the map.
+   *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+  const OKLAHOMA_MAX_TILE_ZOOM = 8;
+  async function downloadOklahomaTilesFirst() {
+    // This download is optional, so respect the browser's data saver setting.
+    if (navigator.connection && navigator.connection.saveData) return;
+    // Without the tile store (plain http pages) there is nowhere to keep them.
+    if (!(await openNasaCache())) return;
+    // No vegetation tile was drawn yet (the layer was hidden straight away).
+    if (startViewTileZoom === null) return;
+    const tileZoom = Math.min(OKLAHOMA_MAX_TILE_ZOOM, startViewTileZoom);
+
+    const [[west, south], [east, north]] = OKLAHOMA_BOUNDS;
+    const topLeft = lngLatToTileXY(west, north, tileZoom);
+    const bottomRight = lngLatToTileXY(east, south, tileZoom);
+    for (const year of NDVI_YEARS) {
+      for (let x = topLeft.x; x <= bottomRight.x; x++) {
+        for (let y = topLeft.y; y <= bottomRight.y; y++) {
+          const url = nativeUrl(tileZoom, x, y, plotGivenYear(year));
+          await fetchNasaTile(url, 0, 0).then((res) => res.arrayBuffer()).catch(() => null);
+        }
+      }
+    }
+  }
+  map.once('idle', downloadOklahomaTilesFirst);
   // 'render' (not just 'move') so the marker's visibility keeps up in real
   // time during flyTo()'s own animation frames too, not just user-driven
   // panning.
@@ -2378,7 +2435,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
       map.easeTo({ bearing: 0, pitch: 0, duration: 600 });
     },
 
-    // Flies back to the globe's starting view (same center/zoom the map is
+    // Flies back to the starting view (the same START_VIEW_BOUNDS the map is
     // constructed with above) and resets bearing/pitch to 0, so a globe that
     // was turned or tilted (two-finger twist, trackpad, Shift + arrow keys)
     // is set straight again. Also clears "find my location", so no stale
@@ -2398,7 +2455,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
       }
       const accuracySource = map.getSource(ACCURACY_SOURCE_ID);
       if (accuracySource) accuracySource.setData({ type: 'FeatureCollection', features: [] });
-      map.flyTo({ center: [-97.475, 20], zoom: homeZoom(), bearing: 0, pitch: 0, duration: 1200 });
+      map.fitBounds(START_VIEW_BOUNDS, { bearing: 0, pitch: 0, duration: 1200 });
     },
 
     // Zooms to fit an actual place extent (e.g. a search result's
