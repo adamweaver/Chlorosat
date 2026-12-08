@@ -3,7 +3,7 @@
  *            Year validation, kept apart from plotting.
  *            Valid year -> that year as 4-digit text ("2024"). Invalid -> null.
  * Equivalence partitions (CS 3203, Chapter 9, Table 9.4):
- *   Correct:   a year the app offers (MIN_YEAR-MAX_YEAR, 2019-2026), as
+ *   Correct:   a year the app offers (MIN_YEAR-MAX_YEAR, 2014-2026), as
  *              text or a number -> that year as text.
  *   Incorrect: a year far outside the range (1800, 3000, negative) or text
  *              that is not a year -> null.
@@ -26,7 +26,7 @@ const impl = process.env.SEARCH_IMPL === "stub"
   : "../src/lib/map/plotGivenYear.js";
 const { selectYear } = await import(impl);
 
-// One year outside each end of the range ("2018" and "2027").
+// One year outside each end of the range ("2013" and "2027").
 const BEFORE_FIRST = String(Number(MIN_YEAR) - 1);
 const AFTER_LAST = String(Number(MAX_YEAR) + 1);
 
@@ -46,6 +46,12 @@ describe(`selectYear: checks the year is one the map has (${MIN_YEAR} to ${MAX_Y
     for (const year of NDVI_YEARS) {
       assert.equal(selectYear(year), year, `"${year}" should be accepted`);
       assert.equal(selectYear(Number(year)), year, `${year} should be accepted`);
+    }
+  });
+
+  test("TC1.4 Correct: the earlier years 2014 to 2018 are accepted", () => {
+    for (const year of ["2014", "2015", "2016", "2017", "2018"]) {
+      assert.equal(selectYear(year), year, `"${year}" should be accepted`);
     }
   });
 
