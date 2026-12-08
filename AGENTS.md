@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for AI Agents
 
-Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It shows one selected year, or the vegetation change between two selected years; statistics, visible-light detection, and pipeline-fed layers are not implemented.
+Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It shows one selected year, the vegetation change between two selected years, or the average NDVI inside an outline the user draws; other statistics, visible-light detection, and pipeline-fed layers are not implemented. The map opens on Oklahoma (`web/src/lib/map/oklahoma.js`).
 `pipeline/` is a future offline processing package and is not used by the live website. Audience: policymakers, environmental activists and scientists, homebuyers (mostly non-technical).
 Team: Group E, CS3203-001 (Adam, Carter, David, Kevin, Lucas). Students using AI **to learn**, not to replace learning.
 
@@ -18,6 +18,18 @@ Team: Group E, CS3203-001 (Adam, Carter, David, Kevin, Lucas). Students using AI
 9. **Write for learners.** Well-commented, simple, readable code. Prefer clear over clever.
 10. **Tag AI-written code** with the comment block below.
 11. **Protect secrets.** Follow [Security & secrets](#security--secrets) in every file, commit, PR, and workflow.
+
+## Before the final demo (Wed Dec 9)
+Each member shows **one** working feature with its commit history, unit tests, security fix (CWE), reliability plan and complexity notes. The table lists what was still open on Dec 7, checked against `main`. Merging stops Tue Dec 8 evening.
+
+**Agents:** if you are working with one of these people, tell them their open items once, at the start of the session. Remove a row's item here when it is merged. Matching notes in the code are tagged `TODO(demo)`: `grep -rn "TODO(demo" web/`.
+
+| Who | Feature | Still open on Dec 7 |
+|---|---|---|
+| Carter | Year slider (`plotGivenYear.js`) | CWE-79 work (lint rule, tests, example) is on branch `fix/cwe-79-xss`, not merged, last changed Nov 22. Update it from `main` and open a PR. |
+| David | Globe engine and place search | The 300 ms search delay (CWE-770) is on `main` in `SearchBar.js` but no comment names the CWE. Branches `feature/region-tools` and `feature/region-names` are not merged: decide by Tuesday whether they go in. |
+| Kevin | Search (`geocode.js`) | The alias-lookup warning (CWE-390) is on `main` but no comment names the CWE, and it logs `err`, which is not defined there (the `.catch` takes no argument). CS-058: his own `buildLabel` tests. |
+| Lucas | Region average (`lib/region.js`, `RegionPanel.js`) | CWE-125 (size checks in `parseMvtWater`) is not in any branch yet. CS-060: his own tests for `calculateRegionStats` (his `buildBoundedRegions` tests are merged; the current `calculateRegionStats` tests are starters committed by Adam). |
 
 ## Security & secrets
 This repo is **public**. Everything in it can be seen and copied: files, full history, commit messages, PR/issue text, and GitHub Actions logs. Deleting something later does **not** undo a leak.

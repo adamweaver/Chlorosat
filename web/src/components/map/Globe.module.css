@@ -341,8 +341,13 @@
   }
 }
 
+/* [AI] Wider grip (8px visible, was 4px) with fully round ends, the same as
+ *      the About page's scrollbar (.dark-scrollbar in globals.css): 3px
+ *      transparent sides on a 14px bar, and a radius of 7px across (7 - 3 =
+ *      4px on the visible part) by 4px up and down, so each end is a half
+ *      circle. Edited: 2026-12-07 · Claude Opus 5.5 · requested by David */
 .searchSuggestions::-webkit-scrollbar {
-  width: 8px;
+  width: 14px;
 }
 
 .searchSuggestions::-webkit-scrollbar-track {
@@ -363,9 +368,11 @@
 
 .searchSuggestions::-webkit-scrollbar-thumb {
   background: #4a4e56;
-  border-radius: 4px;
-  border: 2px solid transparent;
+  border-radius: 7px / 4px;
+  border: solid transparent;
+  border-width: 0 3px;
   background-clip: padding-box;
+  min-height: 32px;
 }
 
 .searchSuggestions::-webkit-scrollbar-thumb:hover {

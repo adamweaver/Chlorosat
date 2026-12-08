@@ -58,17 +58,27 @@
         column and never taller than the screen; a long form scrolls inside
         it. The browser centers an open <dialog> by itself and dims the page
         behind it with ::backdrop.
-        Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+        Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+        Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · a 3px green
+        border, the same green and thickness as the site's focus outline,
+        which David saw flash on the pop-up as it opened and liked */
 .dialog {
   width: min(600px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 24px 28px;
   overflow-y: auto;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 3px solid var(--brand-400);
   border-radius: var(--radius);
   background: #0d0f12;
   color: #d7d9dc;
   line-height: 1.6;
+}
+
+/* The pop-up itself can get keyboard focus as it opens. Its green border
+   already marks it, so the site's focus outline (globals.css) would only
+   draw a second green line around it for a moment. */
+.dialog:focus-visible {
+  outline: none;
 }
 
 .dialog::backdrop {
@@ -194,6 +204,58 @@
   column-gap: 22px;
 }
 
+/* [AI] A 1 to 5 scale: "Very difficult" left of 1, "Very easy" right of 5.
+ *      On a narrow phone the five choices take the first line and the two
+ *      words sit under its two ends.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.scale {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-areas: "low choices high";
+  justify-content: start;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.scaleChoices {
+  grid-area: choices;
+  display: flex;
+  column-gap: 18px;
+}
+
+.scaleLow,
+.scaleHigh {
+  font-size: 14px;
+  color: #9aa0a8;
+  white-space: nowrap;
+}
+
+.scaleLow {
+  grid-area: low;
+}
+
+.scaleHigh {
+  grid-area: high;
+}
+
+@media (max-width: 480px) {
+  .scale {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "choices choices"
+      "low high";
+    justify-content: stretch;
+  }
+
+  .scaleChoices {
+    justify-content: space-between;
+  }
+
+  .scaleHigh {
+    text-align: right;
+  }
+}
+
 /* A radio button with its words. The whole line can be clicked or tapped. */
 .choice {
   display: flex;
@@ -241,6 +303,18 @@
 .clear:focus-visible {
   outline: 2px solid var(--brand-200);
   outline-offset: 3px;
+}
+
+/* [AI] "Enter an email address like ...", tucked under the email box.
+ *      Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.fieldError {
+  margin: -8px 0 0 !important;
+  font-size: 13px;
+  color: #ff9a9a;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: #ff9a9a;
 }
 
 /* "12 of 2000 characters", tucked under the message box. */
@@ -318,6 +392,92 @@
   color: #9aa0a8;
 }
 
+/* ---------- A more compact pop-up ----------
+   [AI] Purpose: Make the pop-up fit on a laptop screen without scrolling
+        (David found it too large). Only the pop-up changes; the /feedback/
+        page keeps its roomier layout.
+        Does:    A narrower panel with less padding and smaller gaps, a
+        shorter message box, smaller text for the intro and privacy note,
+        and, where there's room, the topic and "why" choices in two columns.
+        Fields keep 16px text so iOS doesn't zoom in when one is tapped.
+        Written: 2026-12-07 · Claude Opus 5.5 · requested by David */
+.dialog {
+  width: min(540px, calc(100vw - 24px));
+  padding: 16px 22px;
+  line-height: 1.45;
+}
+
+.dialog .dialogTop {
+  margin-bottom: 4px;
+}
+
+.dialog .dialogTop h2 {
+  font-size: 19px;
+}
+
+.dialog .dialogClose {
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.dialog p {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.dialog .form {
+  gap: 11px;
+  margin: 10px 0 12px;
+}
+
+.dialog .field {
+  gap: 4px;
+}
+
+.dialog .field textarea,
+.dialog .field input {
+  padding: 7px 10px;
+}
+
+.dialog .field textarea {
+  height: 92px;
+  min-height: 72px;
+}
+
+.dialog .count {
+  margin-top: -8px !important;
+  font-size: 12px;
+}
+
+.dialog .choices legend {
+  margin-bottom: 2px;
+}
+
+.dialog .choice {
+  min-height: 30px;
+  font-size: 15px;
+}
+
+.dialog .submit {
+  min-height: 40px;
+  padding: 8px 20px;
+}
+
+.dialog .privacyNote {
+  margin-bottom: 0;
+  padding-top: 10px;
+  font-size: 12px;
+}
+
+/* Two columns of choices where the panel is wide enough. */
+@media (min-width: 560px) {
+  .dialog .choiceColumn {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+}
+
 /* Phones: less padding, smaller title (same breakpoint as the About page). */
 @media (max-width: 640px), (max-height: 500px) {
   .feedbackPage {
@@ -325,7 +485,7 @@
   }
 
   .dialog {
-    padding: 18px 16px;
+    padding: 14px 16px;
   }
 
   .feedbackCard h1 {

@@ -1,3 +1,6 @@
+// TODO(demo) Kevin, CS-058: these tests were committed by David (#18).
+// Kevin's own buildLabel tests are still open. See AGENTS.md, "Before the
+// final demo".
 /* [AI] Purpose: Unit tests for buildLabel() (the text shown for each search
  *      result) using equivalence partitions (CS 3203 Activity 4-2, Chapter 9,
  *      Table 9.4).

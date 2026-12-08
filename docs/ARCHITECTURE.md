@@ -74,17 +74,20 @@ server or pipeline is involved.
 
 In the order things happen:
 
-1. `controls/CompareYears.js` shows the **Compare years** checkbox and the
-   From / To year pickers. It is display only.
+1. `controls/CompareYears.js` shows the **Compare years** switch in the Data
+   menu. The two years are picked with two dots on the Year timeline
+   (`controls/YearSelector.js`). Both are display only.
 2. `MapApp.changeCompare()` keeps the state and checks the pair with
    `validateYearRange` (`lib/map/inputValidation.js`). A bad pair shows a
    message and draws nothing.
 3. The engine's `setCompare()` hides the one-year `veg` layer and shows the
    `vegchange` layer. The year slider, opacity and show/hide settings are kept.
-4. For each `vegchange` tile the engine loads both years' NDVI, then
-   `calculateDataChange` subtracts them (end minus start) and `plotDataChange`
-   colors the result (both in `lib/map/vegetationChange.js`): teal for a gain
-   of 0.1 NDVI or more, orange for a loss of more than 0.1, clear otherwise.
+4. For each `vegchange` tile the engine loads both years' NDVI and the
+   tile's water outlines. Then `calculateDataChange` subtracts the years (end
+   minus start), `removeWater` leaves out lakes and seas, and `plotDataChange`
+   colors the result (all three in `lib/map/vegetationChange.js`): teal for a
+   gain of 0.1 NDVI or more, orange for a loss of more than 0.1, clear
+   otherwise.
 5. `controls/ChangeLegend.js` replaces the normal legend. It reads the same
    color table (`CHANGE_CLASSES`) the tiles are colored with.
 
@@ -102,8 +105,32 @@ Design choices:
 - **Complexity:** the math and checks are plain functions in `lib/map/` with
   unit tests; the engine only loads and draws; the controls only display.
 
-NDVI at or below 0 (water, pavement) counts as 0, so water shows no change.
-A pixel with no data in either year is left clear.
+NDVI at or below 0 (pavement, bare ground) counts as 0. Water is left clear:
+the change layer uses the same OpenFreeMap water outlines as the one-year
+layer, because NASA's readings over open water are noise (before this, the
+Great Lakes were covered in colored squares). A pixel with no data in either
+year is also left clear.
+
+## Oklahoma first
+
+Chlorosat is mainly about Oklahoma, so `lib/map/oklahoma.js` makes the map
+favour it in three small ways. The rest of the world works the same.
+
+- **Start view:** the map opens on, and Reset returns to, a box around
+  Oklahoma and parts of its neighbours (`START_VIEW_BOUNDS`). A box, not a
+  zoom number, so phones and wide monitors show the same region.
+- **Border:** Oklahoma's outline (U.S. Census Bureau, public domain,
+  simplified to about 200 m) is drawn a little thicker than the other state
+  borders. It fades out by zoom 9.5, where the simplified outline would no
+  longer sit exactly on the basemap's border.
+- **Loading order:** MapLibre requests the tiles on screen first, so the
+  start view loads Oklahoma before anything else. Once that view is idle,
+  the engine also downloads NASA's tiles covering Oklahoma for every year,
+  one at a time, into Cache Storage, so the Year slider and Compare years
+  need no download there. It uses the tile level the start view shows on
+  that screen (12 tiles per year on a laptop, about 5 MB for all eight
+  years). Stored tiles are not fetched again, and the download is skipped
+  when the browser's data saver is on.
 
 ## Data processing and caching
 

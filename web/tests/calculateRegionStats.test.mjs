@@ -1,3 +1,6 @@
+// TODO(demo) Lucas, CS-060: these are starter tests requested by Adam.
+// Lucas's own tests for the region math are still open. See AGENTS.md,
+// "Before the final demo".
 /* [AI] Purpose: Starter unit tests for the region math added to
  *      src/lib/region.js (SelectedRegionStats, CS-060): calculateRegionStats,
  *      containsPoint, and the bounding box buildBoundedRegions now returns.

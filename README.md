@@ -21,7 +21,7 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 
 | Home page (`/`) | Map page (`/map/`) |
 |---|---|
-| ![Home page: the Chlorosat name, an animated satellite, and an Open map button](docs/images/home.png) | ![Map page: the globe with the NDVI vegetation layer, year and layer controls, and search](docs/images/map.jpg) |
+| ![Home page: the Chlorosat name, an animated satellite, and an Open map button](docs/images/home.png) | ![Map page: the vegetation layer over Oklahoma and its neighbours, with the Data menu open and the search box](docs/images/map.jpg) |
 
 *Data: NASA GIBS (MODIS NDVI), Esri World Imagery, OpenFreeMap/OpenMapTiles, © OpenStreetMap contributors.*
 
@@ -29,12 +29,14 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 
 - Worldwide 3D globe (MapLibre) with no regional limits.
 - **Vegetation (NDVI)** for each year from 2014 to 2026: NASA's MODIS Terra 16-day composite from mid-August, about 250 m per pixel, shown on a continuous low-to-high vegetation color scale. Water is hidden.
+- Worldwide 3D globe (MapLibre) with no regional limits. It opens on Oklahoma and the states around it, with Oklahoma's border drawn a little thicker; zoom out for the whole globe.
+- **Vegetation (NDVI)** for each year from 2019 to 2026: NASA's MODIS Terra 16-day composite from mid-August, about 250 m per pixel, shown on a continuous low-to-high vegetation color scale. Water is hidden.
 - **Satellite view:** Esri World Imagery. For each year it uses the Esri Wayback release closest to mid-August, and the credit line shows when the photos on screen were actually taken.
 - **Map view:** a street map drawn by the app from OpenFreeMap vector tiles (OpenStreetMap data).
 - Place names and borders drawn by the app in both views.
-- Controls for year, vegetation visibility, opacity and view (Satellite/Map).
-- **Compare two years:** tick **Compare years** (beside the legend; in the ☰ menu on phones) and pick a From and a To year. The globe then shows where the land **gained greenness** (teal) or **lost greenness** (orange) between the two mid-August maps, with its own legend. Changes smaller than 0.1 NDVI, water and missing data are left clear. A pair that can't be compared (same year twice, or the later year first) shows a message instead of a map.
-- **Region average:** press the draw-region (outline) button above the legend, click 3 or more points on the globe, then press **Finish** to see the average NDVI inside the outline for the year on screen. Water and missing data are left out.
+- A **Data** menu in the top-left corner with the year, vegetation visibility and opacity, Compare years and the region average (on phones, the ☰ menu in the search bar), plus a Satellite/Map switch.
+- **Compare two years:** switch on **Compare years** in the Data menu (the ☰ menu on phones) and drag the two dots on the Year timeline to pick the years. The globe then shows where the land **gained greenness** (teal) or **lost greenness** (orange) between the two mid-August maps, with its own legend. Changes smaller than 0.1 NDVI, water and missing data are left clear. A pair that can't be compared (same year twice, or the later year first) shows a message instead of a map.
+- **Region average:** press the draw-region (outline) button in the Data menu (above the legend on phones), click 3 or more points on the globe, then press **Finish** to see the average NDVI inside the outline for the year on screen. Water and missing data are left out.
 - Place search with recent searches, your location, zoom, recenter and north reset.
 - Home, Map, About and Feedback pages that work on phones and desktops.
 - **Feedback:** the Feedback link opens a short form over the page you are on, so you can write to the team without leaving the map. Your message is saved on our server; your IP address isn't saved with it. The same form has its own page at `/feedback/`.
@@ -63,6 +65,8 @@ The site is a Next.js **static export**: plain HTML, CSS and JavaScript in `web/
 | [OpenFreeMap](https://openfreemap.org) | Vector tiles (OpenMapTiles schema, © OpenStreetMap contributors) + fonts | Map view, place names, borders, exact water outlines |
 | [Photon](https://photon.komoot.io) (komoot) | Place search results | Search bar |
 | Your browser's location feature | Your position, only if you allow it | "My location" button (no outside service) |
+
+One piece of map data is stored in the site itself, so nothing is fetched for it: Oklahoma's outline in `web/src/lib/map/oklahoma.js`, from U.S. Census Bureau boundary data (public domain).
 
 How the vegetation layer is made:
 1. The browser downloads NASA's ready-made NDVI tiles. Chlorosat does **not** calculate NDVI from raw satellite bands on the live site.
@@ -123,8 +127,9 @@ It prints a `MODULE_TYPELESS_PACKAGE_JSON` warning first; that warning is harmle
 | [calculateRegionStats.test.mjs](web/tests/calculateRegionStats.test.mjs) | `calculateRegionStats`, `containsPoint` and the region `buildBoundedRegions` returns: the average the outline tool shows, whether a spot is inside an outline, and the outline's bounding box |
 | [plotVegetationChange.test.js](web/tests/plotVegetationChange.test.js) | `calculateDataChange`: vegetation change between two years |
 | [selectYearRange.test.mjs](web/tests/selectYearRange.test.mjs) | `selectYearRange`: which two years a comparison may use |
-| [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange` and `changeClass`: vegetation change turned into colored pixels |
+| [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange`, `changeClass` and `removeWater`: vegetation change turned into colored pixels, with lakes and seas left out |
 | [inputValidation.test.mjs](web/tests/inputValidation.test.mjs) | `validateYearRange` and `isValidNdviGrid`: the input checks for comparing two years ([CWE-20](https://cwe.mitre.org/data/definitions/20.html), improper input validation) |
+| [oklahoma.test.mjs](web/tests/oklahoma.test.mjs) | The Oklahoma settings: the start view shows all of Oklahoma and reaches past it on every side, and the border outline is a closed line |
 | [feedback.test.mjs](web/tests/feedback.test.mjs) | `feedbackHref`, `pageFromPath`, `pageFromQuery` and `sendFeedback`: the Feedback link's address, the page a visitor is on or came from, and sending the form (a fake `fetch` stands in, so no internet is used). Also checks that the form's limits and choices match the API's |
 
 Each file tests correct, incorrect, boundary and edge cases (a course unit-test activity). The [backlog](docs/BACKLOG.md) lists who owns which (CS-057 to CS-061). The `*.stub.mjs` files beside them are stand-ins used to show a test failing; `npm test` skips them. GitHub runs the same tests on every pull request.

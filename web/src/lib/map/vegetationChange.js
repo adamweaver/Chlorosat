@@ -1,6 +1,7 @@
 /* Vegetation change (PlotVegetationChange, CS-061; the view itself is CS-023):
  *   selectYearRange(start, end) -> which two years to compare
  *   calculateDataChange(startNdvi, endNdvi) -> per-pixel change
+ *   removeWater(change, waterMask) -> the change with lakes and seas left out
  *   plotDataChange(change) -> colored pixels for the change layer
  * Used by the globe engine's change layer (chlorosatGlobeEngine.js, "Vegetation
  * change") and by the change legend (ChangeLegend.js). Input checks (CWE-20)
@@ -17,8 +18,9 @@
  *   3. lib/map/chlorosatGlobeEngine.js, setCompare(): shows the change layer
  *      in place of the one-year layer. Search for "Vegetation change" there.
  *   4. Same file, the 'vegchange' tile protocol: for each map tile it loads
- *      both years' NDVI from NASA, then calls calculateDataChange and
- *      plotDataChange (this file) to get the tile's colored pixels.
+ *      both years' NDVI from NASA, then calls calculateDataChange,
+ *      removeWater and plotDataChange (this file) to get the tile's colored
+ *      pixels.
  *   5. components/map/controls/ChangeLegend.js: explains the colors, read
  *      from CHANGE_CLASSES (this file). */
 import { NDVI_YEARS, selectYear } from "./plotGivenYear.js";
@@ -83,6 +85,31 @@ function floorAtZero(ndvi) {
 function isNumberGrid(value) {
   if (ArrayBuffer.isView(value) && !(value instanceof DataView)) return true;
   return Array.isArray(value) && value.every((v) => typeof v === "number");
+}
+
+// The value that marks a water pixel in the globe engine's water mask
+// (getVectorWaterMask in chlorosatGlobeEngine.js: 0 = land, 1 = water).
+export const WATER_PIXEL = 1;
+
+/* [AI] Purpose: Keep the change view off lakes and seas. NASA's NDVI over
+ *               open water is noisy (algae, glare, shallow edges), so without
+ *               this the Great Lakes were covered in orange and teal squares.
+ *      Does:    (change, waterMask) -> a new Float32Array where every water
+ *               pixel is NaN (no data, so it is not drawn) and every other
+ *               pixel keeps its change value. Returns null if the two inputs
+ *               are not grids of the same size.
+ *      Context: waterMask has one number per pixel; WATER_PIXEL means water.
+ *               Tested by web/tests/plotDataChange.test.mjs.
+ *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+export function removeWater(change, waterMask) {
+  if (!isNumberGrid(change) || !isNumberGrid(waterMask)) return null;
+  if (change.length !== waterMask.length) return null;
+
+  const landChange = new Float32Array(change.length);
+  for (let i = 0; i < change.length; i++) {
+    landChange[i] = waterMask[i] === WATER_PIXEL ? NaN : change[i];
+  }
+  return landChange;
 }
 
 // How much NDVI has to move to count as real change, and the colors for it.

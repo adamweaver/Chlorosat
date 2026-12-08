@@ -18,7 +18,10 @@ export const metadata = { title: "About · Chlorosat" };
  *      Edited:  2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · Compare years: intro, how to use it, what its colors mean
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" goes to the site's own
  *               /feedback/ page; the privacy text says where feedback is saved
- *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" opens the pop-up */
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" opens the pop-up
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · matches the map again: the Data menu,
+ *               Compare years as a switch with two dots on the timeline, the
+ *               region average, and the Oklahoma start view */
 export default function About() {
   // "native": our own /feedback/ page. "form": the Google Form (lib/feedback.js).
   const nativeFeedback = FEEDBACK_MODE === "native";
@@ -31,8 +34,8 @@ export default function About() {
             Chlorosat shows how green the land is, anywhere on Earth, on a 3D
             globe of satellite photos. Pick one year from 2014 to 2026, then
             zoom in on any place to look closer. You can also compare two years
-            to see where the land got greener or less green. Chlorosat does not
-            yet calculate regional statistics.
+            to see where the land got greener or less green, or draw an outline
+            to get the average for that area.
           </p>
 
           <h2>What the colors mean</h2>
@@ -60,6 +63,13 @@ export default function About() {
           <ul>
             <li>
               <strong>Year:</strong> slide to pick a year from 2014 to 2026.
+              <strong>Data menu:</strong> the <strong>Data</strong> box in
+              the top-left corner opens when you point at it or tap it. It
+              holds the year, the layer opacity, Compare years and the region
+              average.
+            </li>
+            <li>
+              <strong>Year:</strong> slide to pick a year from 2019 to 2026.
               The map loads it once you stop sliding, and the satellite photos
               change to that year too.
             </li>
@@ -68,22 +78,31 @@ export default function About() {
               photo underneath, or hide them with the eye button.
             </li>
             <li>
-              <strong>Compare years:</strong> tick <strong>Compare
-              years</strong>, then pick a From and a To year. The map shows
-              where the land <strong>gained greenness</strong> (teal) or{' '}
+              <strong>Compare years:</strong> switch on <strong>Compare
+              years</strong>, then drag the two dots on the Year timeline to
+              pick the years. The map shows where the land{' '}
+              <strong>gained greenness</strong> (teal) or{' '}
               <strong>lost greenness</strong> (orange) between those two
               Augusts. Places that stayed about the same, water, and spots
-              with no reading are left clear. Untick it to go back to one
+              with no reading are left clear. Switch it off to go back to one
               year.
+            </li>
+            <li>
+              <strong>Region average:</strong> press the outline button, click
+              the map to place three or more corners, then press{' '}
+              <strong>Finish</strong>. Chlorosat shows the average vegetation
+              inside your outline for the year on screen. Water and spots with
+              no reading are left out.
             </li>
             <li>
               <strong>Satellite / Map:</strong> switch between satellite photos
               and a plain street map.
             </li>
             <li>
-              <strong>Moving around:</strong> drag to spin the globe, scroll or
-              pinch to zoom. The <strong>+</strong> and <strong>−</strong>{' '}
-              buttons zoom too (on phones, pinch instead).
+              <strong>Moving around:</strong> the map opens on Oklahoma and
+              the states around it. Drag to move, scroll or pinch to zoom, and
+              zoom out to see the whole globe. The <strong>+</strong> and{' '}
+              <strong>−</strong> buttons zoom too (on phones, pinch instead).
             </li>
             <li>
               <strong>Compass:</strong> if the globe gets turned or tilted (a
@@ -93,7 +112,7 @@ export default function About() {
             </li>
             <li>
               <strong>Reset:</strong> the circular-arrow button flies back to
-              the whole globe.
+              the view the map opened on.
             </li>
             <li>
               <strong>Find my location:</strong> the target button flies to
@@ -104,10 +123,10 @@ export default function About() {
               for a few seconds if a better fix arrives.
             </li>
             <li>
-              <strong>On a phone:</strong> Year, opacity and Compare years are
-              in the ☰ menu
-              in the search bar, and tapping the ⓘ credit line at the bottom
-              shows the full credits.
+              <strong>On a phone:</strong> there is no Data box. Year,
+              opacity and Compare years are in the ☰ menu in the search bar,
+              the outline button sits above the legend, and tapping the ⓘ
+              credit line at the bottom shows the full credits.
             </li>
           </ul>
 

@@ -520,6 +520,11 @@ export async function searchPlaces(text, near = null) {
             return p.osm_key === "place" && normalize(p.name) === normalize(alias);
           })
           .map((f) => ({ ...f, properties: { ...f.properties, __alias: true } })))
+        // TODO(demo) Kevin, CS-071: this warning is the CWE-390 fix (error
+        // detected without action). Name the CWE here in a comment, and give
+        // the .catch its argument: `err` is not defined in this function, so
+        // a failed lookup would stop the whole search. See AGENTS.md,
+        // "Before the final demo".
         .catch(() => {
           console.warn(`[Map Search] Alias lookup failed for "${alias}":`, err);
           return [];
