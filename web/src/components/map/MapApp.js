@@ -37,14 +37,11 @@ import styles from "./Globe.module.css";
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · compare years picked with two dots on the Year timeline; the globe waits for the dots to rest
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · both legends kept in one fixed-size box that crossfades between them
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · RegionPanel gets the compared years so each region shows both
- *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · on desktop the list of regions shows under the Data menu's header, even with the menu closed */
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · on desktop the list of regions shows under the Data menu's header, even with the menu closed
+ *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Carter · the year slider reads NDVI_YEARS instead of its own copy of the list */
 
-// 2026 added once NASA's Aug 13, 2026 NDVI composite and Esri's Aug 5, 2026
-// Wayback imagery were both published (checked 2026-09-29).
 // Same as the phone rules in Globe.module.css.
 const PHONE_QUERY = '(max-width: 640px), (max-height: 500px)';
-
-const YEARS = ['2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'];
 
 // Vegetation change view. validateYearRange takes numbers; the app stores
 // years as text.
@@ -232,7 +229,7 @@ export default function MapApp() {
         pinnedRef={setRegionSlot}
         pinned={isDesktop && regionStatus.count > 0}
       >
-        <YearSelector years={YEARS} year={year} availableYears={YEARS} onChange={changeYear} range={compareRange} inMenu />
+        <YearSelector years={NDVI_YEARS} year={year} availableYears={NDVI_YEARS} onChange={changeYear} range={compareRange} inMenu />
         <div className={`${styles.mapMenuDivider} ${styles.dataMenuDivider}`} />
         <OpacitySlider
           opacity={opacity}
@@ -274,7 +271,7 @@ export default function MapApp() {
       />
       {menuOpen && (
         <div ref={menuRef} className={styles.mapMenu}>
-          <YearSelector years={YEARS} year={year} availableYears={YEARS} onChange={changeYear} range={compareRange} inMenu />
+          <YearSelector years={NDVI_YEARS} year={year} availableYears={NDVI_YEARS} onChange={changeYear} range={compareRange} inMenu />
           <div className={styles.mapMenuDivider} />
           <OpacitySlider
             opacity={opacity}

@@ -23,9 +23,12 @@
 import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
-import { plotGivenYear } from './plotGivenYear';
-import { selectYearRange, calculateDataChange, plotDataChange } from './vegetationChange';
+import { plotGivenYear, NDVI_YEARS } from './plotGivenYear';
+import { START_VIEW_BOUNDS, OKLAHOMA_BOUNDS, OKLAHOMA_BORDER_SOURCE_ID, OKLAHOMA_BORDER_SOURCE } from './oklahoma';
+import { selectYearRange, calculateDataChange, removeWater, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
+import { parseMvtWater } from './mvtWater';
+import { decodeIndexedPng } from './indexedPng';
 
 // [AI] The .js copy, not the .mjs original: some servers (including ours at
 //      first deploy) send .mjs as a download type, and browsers then refuse to
@@ -362,67 +365,7 @@ function getNdviColormap() {
   return ndviColormapPromise;
 }
 
-// Minimal PNG reader for 8-bit, non-interlaced, indexed-color images (what
-// NASA serves): returns each pixel's palette index plus the palette colors.
-// Returns null for anything else, so callers can fall back.
-async function decodeIndexedPng(buffer) {
-  if (typeof DecompressionStream === 'undefined') return null;
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-  if (bytes.length < 33 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) return null;
-  let off = 8, width = 0, height = 0, plte = null;
-  const idat = [];
-  while (off + 8 <= bytes.length) {
-    const len = view.getUint32(off);
-    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
-    const start = off + 8;
-    if (type === 'IHDR') {
-      width = view.getUint32(start);
-      height = view.getUint32(start + 4);
-      const bitDepth = bytes[start + 8], colorType = bytes[start + 9], interlace = bytes[start + 12];
-      if (bitDepth !== 8 || colorType !== 3 || interlace !== 0) return null;
-    } else if (type === 'PLTE') {
-      plte = bytes.subarray(start, start + len);
-    } else if (type === 'IDAT') {
-      idat.push(bytes.subarray(start, start + len));
-    } else if (type === 'IEND') {
-      break;
-    }
-    off = start + len + 4;
-  }
-  if (!width || !height || !plte || !idat.length) return null;
-
-  const stream = new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'));
-  const data = new Uint8Array(await new Response(stream).arrayBuffer());
-  if (data.length < height * (width + 1)) return null;
-
-  // Undo PNG's per-row filters (1 byte per pixel).
-  const idx = new Uint8Array(width * height);
-  let p = 0;
-  for (let y = 0; y < height; y++) {
-    const filter = data[p++];
-    const row = y * width;
-    for (let x = 0; x < width; x++) {
-      const raw = data[p++];
-      const a = x > 0 ? idx[row + x - 1] : 0;
-      const b = y > 0 ? idx[row - width + x] : 0;
-      const c = x > 0 && y > 0 ? idx[row - width + x - 1] : 0;
-      let v;
-      if (filter === 0) v = raw;
-      else if (filter === 1) v = raw + a;
-      else if (filter === 2) v = raw + b;
-      else if (filter === 3) v = raw + ((a + b) >> 1);
-      else if (filter === 4) {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        v = raw + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
-      } else return null;
-      idx[row + x] = v & 255;
-    }
-  }
-  const palette = [];
-  for (let i = 0; i + 2 < plte.length; i += 3) palette.push(plte[i] + ',' + plte[i + 1] + ',' + plte[i + 2]);
-  return { width, height, idx, palette };
-}
+// decodeIndexedPng (NASA's PNG tiles -> palette indexes) lives in ./indexedPng.js.
 //#endregion
 
 //#region Land mask and gap filling
@@ -541,115 +484,12 @@ function fillNdviGaps(vals, size, passes) {
 //      Manhattan). NASA's land/water map is a ~300 m grid, so its edges are
 //      blocky once enlarged. OpenFreeMap's map tiles (already downloaded for
 //      the place labels) carry the exact water outlines as vector shapes;
-//      parseMvtWater pulls just the "water" layer out of one of those tiles
-//      so the veg layer can be trimmed right at the shoreline.
+//      parseMvtWater (lib/map/mvtWater.js) pulls just the water and wetland
+//      shapes out of one of those tiles so the veg layer can be trimmed right
+//      at the shoreline. It rejects damaged tiles (CWE-125); getVectorWater
+//      then skips trimming for that tile.
 //      Written: 2026-09-28 · Claude Opus 5.5 · requested by David
-// Minimal Mapbox Vector Tile (protobuf) reader. Returns
-// { extent, water, wetland }: the "water" layer's polygons, plus
-// "landcover" polygons of class wetland (marsh, swamp, tidal flats...).
-// Each is a list of features, each feature a list of rings, each ring a
-// flat [x0, y0, x1, y1, ...] array in tile units (0..extent).
-function parseMvtWater(bytes) {
-  let pos = 0;
-  const varint = () => {
-    let value = 0, shift = 0, byte;
-    do {
-      byte = bytes[pos++];
-      value += (byte & 0x7f) * 2 ** shift;
-      shift += 7;
-    } while (byte & 0x80);
-    return value;
-  };
-  const skip = (wireType) => {
-    if (wireType === 0) varint();
-    else if (wireType === 1) pos += 8;
-    else if (wireType === 2) { const len = varint(); pos += len; }
-    else if (wireType === 5) pos += 4;
-    else throw new Error('bad wire type');
-  };
-  const decoder = new TextDecoder();
-  const zigzag = (n) => (n >>> 1) ^ -(n & 1);
-
-  // Returns { rings, tags } for a polygon feature, else null.
-  function parseFeature(end) {
-    let type = 0, geomStart = -1, geomEnd = -1;
-    const tags = [];
-    while (pos < end) {
-      const tag = varint();
-      const field = tag >>> 3, wireType = tag & 7;
-      if (field === 3 && wireType === 0) type = varint();
-      else if (field === 2 && wireType === 2) { const tagsEnd = varint() + pos; while (pos < tagsEnd) tags.push(varint()); }
-      else if (field === 4 && wireType === 2) { const len = varint(); geomStart = pos; geomEnd = pos + len; pos += len; }
-      else skip(wireType);
-    }
-    if (type !== 3 || geomStart < 0) return null;
-    pos = geomStart;
-    const rings = [];
-    let ring = null, x = 0, y = 0;
-    while (pos < geomEnd) {
-      const cmd = varint();
-      const id = cmd & 7, count = cmd >>> 3;
-      if (id === 1 || id === 2) {
-        for (let k = 0; k < count; k++) {
-          x += zigzag(varint());
-          y += zigzag(varint());
-          if (id === 1) { ring = [x, y]; rings.push(ring); } else if (ring) ring.push(x, y);
-        }
-      }
-    }
-    pos = end;
-    return rings.length ? { rings, tags } : null;
-  }
-
-  const result = { extent: 4096, water: [], wetland: [] };
-  while (pos < bytes.length) {
-    const tag = varint();
-    const field = tag >>> 3, wireType = tag & 7;
-    if (field !== 3 || wireType !== 2) { skip(wireType); continue; }
-    const layerEnd = varint() + pos;
-    let name = '', extent = 4096;
-    const featureRanges = [], keys = [], values = [];
-    while (pos < layerEnd) {
-      const t = varint();
-      const f = t >>> 3, w = t & 7;
-      if (f === 1 && w === 2) { const len = varint(); name = decoder.decode(bytes.subarray(pos, pos + len)); pos += len; }
-      else if (f === 2 && w === 2) { const len = varint(); featureRanges.push(pos, pos + len); pos += len; }
-      else if (f === 3 && w === 2) { const len = varint(); keys.push(decoder.decode(bytes.subarray(pos, pos + len))); pos += len; }
-      else if (f === 4 && w === 2) {
-        const valueEnd = varint() + pos;
-        let value = null;
-        while (pos < valueEnd) {
-          const vt = varint();
-          if (vt >>> 3 === 1 && (vt & 7) === 2) { const len = varint(); value = decoder.decode(bytes.subarray(pos, pos + len)); pos += len; }
-          else skip(vt & 7);
-        }
-        values.push(value);
-      }
-      else if (f === 5 && w === 0) extent = varint();
-      else skip(w);
-    }
-    if (name === 'water' || name === 'landcover') {
-      const classKey = keys.indexOf('class');
-      const target = name === 'water' ? result.water : result.wetland;
-      for (let i = 0; i < featureRanges.length; i += 2) {
-        pos = featureRanges[i];
-        const feature = parseFeature(featureRanges[i + 1]);
-        if (!feature) continue;
-        if (name === 'landcover') {
-          let isWetland = false;
-          for (let k = 0; k < feature.tags.length; k += 2) {
-            if (feature.tags[k] === classKey && values[feature.tags[k + 1]] === 'wetland') isWetland = true;
-          }
-          if (!isWetland) continue;
-        }
-        target.push(feature.rings);
-      }
-      result.extent = extent;
-    }
-    pos = layerEnd;
-  }
-  return result;
-}
+//      Edited:  2026-11-22 · Claude Opus 5.5 · requested by Lucas · reader moved to mvtWater.js
 //#endregion
 
 //#region Satellite imagery: Esri key and Wayback by year
@@ -822,6 +662,7 @@ const MAP_LAYERS = [
 // switchBasemap restores the originals for satellite.
 const LIGHT_MAP_LABEL_PAINT = MAP_THEME !== 'light' ? {} : {
   'ref-boundary-state': { 'line-color': '#b39fb8' },
+  'ref-boundary-oklahoma': { 'line-color': '#7a5c82' },
   'ref-boundary-country': { 'line-color': '#9e7fa6' },
   'ref-water-name': { 'text-color': '#4a7c9b', 'text-halo-color': 'rgba(255, 255, 255, 0.8)' },
   'ref-water-name-lake': { 'text-color': '#4a7c9b', 'text-halo-color': 'rgba(255, 255, 255, 0.8)' },
@@ -1492,6 +1333,11 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     return emptyTileResponse();
   });
 
+  // The tile level (z) of the first vegetation tile MapLibre asked for, which
+  // is the level the start view shows on this screen. Used by
+  // downloadOklahomaTilesFirst. Edited: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver
+  let startViewTileZoom = null;
+
   maplibregl.addProtocol('veg', async (params) => {
     const cacheKey = params.url;
     const cached = tileResultCache.get(cacheKey);
@@ -1505,6 +1351,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     tileStarted();
     try {
       const [z, xRaw, y] = params.url.replace('veg://', '').split('/').map(Number);
+      if (startViewTileZoom === null) startViewTileZoom = z;
       const x = wrapX(xRaw, z);
       const bitmap = await buildVegTileBitmap(z, x, y);
       // Failed fetches aren't cached, so a transient network blip doesn't
@@ -1531,16 +1378,22 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
    *      Does:    (z, x, y, startYear, endYear) -> an ImageBitmap with orange
    *               (lost), teal (gained) and see-through pixels, or null when
    *               NASA's data for either year can't be read as NDVI numbers.
-   *               Loads both years' NDVI, then calculates the change
-   *               (calculateDataChange) and colors it (plotDataChange).
+   *               Loads both years' NDVI and the tile's water outlines,
+   *               then calculates the change (calculateDataChange), leaves
+   *               out lakes and seas (removeWater) and colors what is left
+   *               (plotDataChange).
    *      Context: The math and colors live in ./vegetationChange.js, where
    *               they are unit tested; this function only loads and draws.
    *               Each year's tile is downloaded once (see fetchNasaTile).
-   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+   *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · water is left out (the Great Lakes were covered in colored squares) */
   async function buildChangeTileBitmap(z, x, y, startYear, endYear) {
-    const [start, end] = await Promise.all([
+    // The water mask is the same one the one-year layer uses. If it can't be
+    // loaded it is null, and the tile is drawn without it.
+    const [start, end, waterMask] = await Promise.all([
       getNdviSource(z, x, y, plotGivenYear(startYear)),
-      getNdviSource(z, x, y, plotGivenYear(endYear))
+      getNdviSource(z, x, y, plotGivenYear(endYear)),
+      getVectorWaterMask(z, x, y).catch(() => null)
     ]);
     // kind 'bitmap' means NASA's legend couldn't be read, so there are colors
     // but no NDVI numbers to subtract.
@@ -1550,11 +1403,14 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     const change = calculateDataChange(start.vals, end.vals);
     if (!change) return null;
 
-    // Step 2: change numbers -> orange, teal or see-through pixels.
-    const pixels = plotDataChange(change);
+    // Step 2: leave out lakes and seas. NASA's readings over water are noise.
+    const landChange = waterMask ? removeWater(change, waterMask) : change;
+
+    // Step 3: change numbers -> orange, teal or see-through pixels.
+    const pixels = plotDataChange(landChange);
     if (!pixels) return null;
 
-    // Step 3: pixels -> an image MapLibre can draw (NASA tiles are 256x256).
+    // Step 4: pixels -> an image MapLibre can draw (NASA tiles are 256x256).
     return createImageBitmap(new ImageData(pixels, 256, 256));
   }
 
@@ -1761,15 +1617,18 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
   //      globe renders ~640px across, and its size doubles per zoom level,
   //      so this picks the zoom that makes it ~90% of the map area's
   //      shorter side - capped at 2.1, so desktop looks exactly as before.
-  //      Used for the first view and by recenter().
+  //      Used for the lowest zoom allowed and by flyToGlobe().
   //      Written: 2026-09-25 · Claude Opus 5.5 · requested by David
+  //      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · the map no longer
+  //               opens on the whole globe: the first view and recenter() use
+  //               START_VIEW_BOUNDS (./oklahoma.js). Zooming out still reaches this size.
   const DESKTOP_HOME_ZOOM = 2.55;
   function homeZoom() {
     const shortSide = Math.min(container.clientWidth, container.clientHeight) || 800;
     const fit = DESKTOP_HOME_ZOOM + Math.log2((0.9 * shortSide) / 640);
     return Math.min(DESKTOP_HOME_ZOOM, fit);
   }
-  const initialZoom = homeZoom();
+  const wholeGlobeZoom = homeZoom();
 
   const map = new maplibregl.Map({
     container,
@@ -1783,12 +1642,12 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     // Resizing is handled below (smoothResize), not by MapLibre's own
     // watcher, which only caught up with the window a few times a second.
     trackResize: false,
-    // David wants the globe to load at roughly this size and not let
+    // David wants the whole globe to show at roughly this size and not let
     // zooming out shrink it much past that - minZoom sits just a touch
-    // below the initial zoom so there's a little room to back out, not
+    // below the whole-globe zoom so there's a little room to back out, not
     // enough to shrink the globe down small in the starfield. Same 0.3 of
     // room below the home zoom on a phone, where that starts lower.
-    minZoom: Math.min(1.8, initialZoom - 0.3),
+    minZoom: Math.min(1.8, wholeGlobeZoom - 0.3),
     // The Esri World Imagery basemap only guarantees real tiles worldwide
     // up to about this level - zoom in further almost anywhere and the
     // view would be almost all enlarged fill-in tiles (see the esrisat
@@ -1835,7 +1694,9 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
         // names of its own); switchBasemap only recolors them.
         [REF_SOURCE_ID]: REF_SOURCE,
         // Hand-placed labels the tiles lack (e.g. Hawaii); see referenceLabels.js.
-        [REF_EXTRA_SOURCE_ID]: REF_EXTRA_SOURCE
+        [REF_EXTRA_SOURCE_ID]: REF_EXTRA_SOURCE,
+        // Oklahoma's outline, for its slightly thicker border; see oklahoma.js.
+        [OKLAHOMA_BORDER_SOURCE_ID]: OKLAHOMA_BORDER_SOURCE
       },
       layers: [
         { id: 'earth-backdrop', type: 'background', paint: { 'background-color': '#25382a' } },
@@ -1865,8 +1726,9 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
         'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0]
       }
     },
-    center: [-97.475, 20],
-    zoom: initialZoom
+    // Opens on Oklahoma and its neighbours (see oklahoma.js). MapLibre works
+    // out the center and zoom that fit this box on the screen.
+    bounds: START_VIEW_BOUNDS
   });
   registerCityDot(map);
   //#endregion
@@ -2011,6 +1873,49 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
   //      go first and prefetch just uses the quiet time afterwards.
   //      Written: 2026-09-24 · Claude Opus 5.5 · requested by David
   map.on('idle', () => schedulePrefetch());
+
+  /* [AI] Purpose: Oklahoma is the area Chlorosat is mainly about, so its
+   *               vegetation data should be ready before any other region's.
+   *      Does:    Once the first view has finished loading, downloads NASA's
+   *               vegetation tiles covering Oklahoma for every offered year,
+   *               one at a time, into the browser's tile store (see
+   *               fetchNasaTile). After that, moving the Year slider or
+   *               turning on Compare years over Oklahoma needs no download.
+   *               On a laptop that is 12 tiles per year, about 5 MB for all
+   *               eight years (fewer on a phone). Tiles already stored are
+   *               not downloaded again, so later visits cost nothing.
+   *               Skipped when the browser's data saver is on.
+   *      Context: The map also opens on Oklahoma (START_VIEW_BOUNDS), so the
+   *               tiles on screen are requested first by MapLibre itself.
+   *               The tiles downloaded are at the level the start view shows
+   *               on this screen (startViewTileZoom), but never closer than
+   *               OKLAHOMA_MAX_TILE_ZOOM, which keeps the download small on
+   *               very large monitors. A failed download is skipped: this
+   *               only saves time later and is never needed to draw the map.
+   *      Written: 2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver */
+  const OKLAHOMA_MAX_TILE_ZOOM = 8;
+  async function downloadOklahomaTilesFirst() {
+    // This download is optional, so respect the browser's data saver setting.
+    if (navigator.connection && navigator.connection.saveData) return;
+    // Without the tile store (plain http pages) there is nowhere to keep them.
+    if (!(await openNasaCache())) return;
+    // No vegetation tile was drawn yet (the layer was hidden straight away).
+    if (startViewTileZoom === null) return;
+    const tileZoom = Math.min(OKLAHOMA_MAX_TILE_ZOOM, startViewTileZoom);
+
+    const [[west, south], [east, north]] = OKLAHOMA_BOUNDS;
+    const topLeft = lngLatToTileXY(west, north, tileZoom);
+    const bottomRight = lngLatToTileXY(east, south, tileZoom);
+    for (const year of NDVI_YEARS) {
+      for (let x = topLeft.x; x <= bottomRight.x; x++) {
+        for (let y = topLeft.y; y <= bottomRight.y; y++) {
+          const url = nativeUrl(tileZoom, x, y, plotGivenYear(year));
+          await fetchNasaTile(url, 0, 0).then((res) => res.arrayBuffer()).catch(() => null);
+        }
+      }
+    }
+  }
+  map.once('idle', downloadOklahomaTilesFirst);
   // 'render' (not just 'move') so the marker's visibility keeps up in real
   // time during flyTo()'s own animation frames too, not just user-driven
   // panning.
@@ -2375,7 +2280,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
       map.easeTo({ bearing: 0, pitch: 0, duration: 600 });
     },
 
-    // Flies back to the globe's starting view (same center/zoom the map is
+    // Flies back to the starting view (the same START_VIEW_BOUNDS the map is
     // constructed with above) and resets bearing/pitch to 0, so a globe that
     // was turned or tilted (two-finger twist, trackpad, Shift + arrow keys)
     // is set straight again. Also clears "find my location", so no stale
@@ -2395,7 +2300,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
       }
       const accuracySource = map.getSource(ACCURACY_SOURCE_ID);
       if (accuracySource) accuracySource.setData({ type: 'FeatureCollection', features: [] });
-      map.flyTo({ center: [-97.475, 20], zoom: homeZoom(), bearing: 0, pitch: 0, duration: 1200 });
+      map.fitBounds(START_VIEW_BOUNDS, { bearing: 0, pitch: 0, duration: 1200 });
     },
 
     // Zooms to fit an actual place extent (e.g. a search result's
