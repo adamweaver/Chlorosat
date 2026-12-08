@@ -674,7 +674,15 @@ const LIGHT_MAP_LABEL_PAINT = MAP_THEME !== 'light' ? {} : {
   'ref-place-country': { 'text-color': '#5c4e66', 'text-halo-color': 'rgba(255, 255, 255, 0.9)' }
 };
 const MAP_LAYER_IDS = MAP_LAYERS.map((layer) => layer.id);
+// Layer opacity by zoom level, as [zoom, opacity, zoom, opacity, ...] with
+// the slider at 100%: solid when zoomed far out, more see-through when
+// zoomed in so the satellite photo shows through.
 const BASE_VEG_OPACITY_STOPS = [0, 1, 4, 0.85, 9, 0.4];
+// The vegetation change layer only colors the places that changed, so it
+// covers much less of the map. It stays a little more solid when zoomed in
+// (0.6 where the one-year layer is 0.4) so those patches are easy to spot.
+// Written: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver
+const CHANGE_OPACITY_STOPS = [0, 1, 4, 0.9, 9, 0.6];
 // A ["zoom"] expression may only appear as the top-level input to
 // step/interpolate, never nested inside another expression like ["*", ...]
 // (MapLibre rejects the style otherwise). So instead of
@@ -682,10 +690,11 @@ const BASE_VEG_OPACITY_STOPS = [0, 1, 4, 0.85, 9, 0.4];
 // bake the factor into the stop values themselves - this still produces a
 // live, per-zoom-interpolated opacity, it's just computed in JS whenever
 // the factor changes rather than inside the style expression.
-function vegOpacityExpr(factor) {
+// Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · takes the list of stops to use, so the change layer can pass its own
+function vegOpacityExpr(factor, baseStops = BASE_VEG_OPACITY_STOPS) {
   const stops = ['interpolate', ['linear'], ['zoom']];
-  for (let i = 0; i < BASE_VEG_OPACITY_STOPS.length; i += 2) {
-    stops.push(BASE_VEG_OPACITY_STOPS[i], BASE_VEG_OPACITY_STOPS[i + 1] * factor);
+  for (let i = 0; i < baseStops.length; i += 2) {
+    stops.push(baseStops[i], baseStops[i + 1] * factor);
   }
   return stops;
 }
@@ -1708,12 +1717,12 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
             'raster-contrast': ['interpolate', ['linear'], ['zoom'], 9, 0, 14, 0.25],
             'raster-fade-duration': 0
           } },
-        // Hidden until setCompare turns it on. Same opacity as the one-year
-        // layer above (vegOpacityExpr): solid when zoomed far out, more
-        // see-through when zoomed in, so the satellite photo shows through.
+        // Hidden until setCompare turns it on. Its opacity follows the zoom
+        // like the one-year layer above, but stays a little more solid when
+        // zoomed in (CHANGE_OPACITY_STOPS).
         // Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · was one flat opacity, fully solid at 100%
         { id: 'vegchange', type: 'raster', source: 'vegchange', layout: { visibility: 'none' }, paint: {
-            'raster-opacity': vegOpacityExpr(vegOpacityFactor),
+            'raster-opacity': vegOpacityExpr(vegOpacityFactor, CHANGE_OPACITY_STOPS),
             'raster-fade-duration': 0
           } },
         ...REF_LAYERS
@@ -2199,11 +2208,11 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     averageNdvi,
 
     // Edited: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver · opacity and show/hide also apply to the change layer
-    // Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · both layers use the same opacity rule
+    // Edited: 2026-12-08 · Claude Fable 5.2 · requested by Adam Weaver · the change layer fades with zoom too, using its own stops
     setOpacity(factor) {
       vegOpacityFactor = factor;
       map.setPaintProperty('veg', 'raster-opacity', vegOpacityExpr(factor));
-      map.setPaintProperty('vegchange', 'raster-opacity', vegOpacityExpr(factor));
+      map.setPaintProperty('vegchange', 'raster-opacity', vegOpacityExpr(factor, CHANGE_OPACITY_STOPS));
     },
 
     setVegVisible(visible) {
