@@ -27,6 +27,8 @@ import { plotGivenYear, NDVI_YEARS } from './plotGivenYear';
 import { START_VIEW_BOUNDS, OKLAHOMA_BOUNDS, OKLAHOMA_BORDER_SOURCE_ID, OKLAHOMA_BORDER_SOURCE } from './oklahoma';
 import { selectYearRange, calculateDataChange, removeWater, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
+import { parseMvtWater } from './mvtWater';
+import { decodeIndexedPng } from './indexedPng';
 
 // [AI] The .js copy, not the .mjs original: some servers (including ours at
 //      first deploy) send .mjs as a download type, and browsers then refuse to
@@ -363,67 +365,7 @@ function getNdviColormap() {
   return ndviColormapPromise;
 }
 
-// Minimal PNG reader for 8-bit, non-interlaced, indexed-color images (what
-// NASA serves): returns each pixel's palette index plus the palette colors.
-// Returns null for anything else, so callers can fall back.
-async function decodeIndexedPng(buffer) {
-  if (typeof DecompressionStream === 'undefined') return null;
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-  if (bytes.length < 33 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) return null;
-  let off = 8, width = 0, height = 0, plte = null;
-  const idat = [];
-  while (off + 8 <= bytes.length) {
-    const len = view.getUint32(off);
-    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
-    const start = off + 8;
-    if (type === 'IHDR') {
-      width = view.getUint32(start);
-      height = view.getUint32(start + 4);
-      const bitDepth = bytes[start + 8], colorType = bytes[start + 9], interlace = bytes[start + 12];
-      if (bitDepth !== 8 || colorType !== 3 || interlace !== 0) return null;
-    } else if (type === 'PLTE') {
-      plte = bytes.subarray(start, start + len);
-    } else if (type === 'IDAT') {
-      idat.push(bytes.subarray(start, start + len));
-    } else if (type === 'IEND') {
-      break;
-    }
-    off = start + len + 4;
-  }
-  if (!width || !height || !plte || !idat.length) return null;
-
-  const stream = new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'));
-  const data = new Uint8Array(await new Response(stream).arrayBuffer());
-  if (data.length < height * (width + 1)) return null;
-
-  // Undo PNG's per-row filters (1 byte per pixel).
-  const idx = new Uint8Array(width * height);
-  let p = 0;
-  for (let y = 0; y < height; y++) {
-    const filter = data[p++];
-    const row = y * width;
-    for (let x = 0; x < width; x++) {
-      const raw = data[p++];
-      const a = x > 0 ? idx[row + x - 1] : 0;
-      const b = y > 0 ? idx[row - width + x] : 0;
-      const c = x > 0 && y > 0 ? idx[row - width + x - 1] : 0;
-      let v;
-      if (filter === 0) v = raw;
-      else if (filter === 1) v = raw + a;
-      else if (filter === 2) v = raw + b;
-      else if (filter === 3) v = raw + ((a + b) >> 1);
-      else if (filter === 4) {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        v = raw + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
-      } else return null;
-      idx[row + x] = v & 255;
-    }
-  }
-  const palette = [];
-  for (let i = 0; i + 2 < plte.length; i += 3) palette.push(plte[i] + ',' + plte[i + 1] + ',' + plte[i + 2]);
-  return { width, height, idx, palette };
-}
+// decodeIndexedPng (NASA's PNG tiles -> palette indexes) lives in ./indexedPng.js.
 //#endregion
 
 //#region Land mask and gap filling
@@ -542,118 +484,12 @@ function fillNdviGaps(vals, size, passes) {
 //      Manhattan). NASA's land/water map is a ~300 m grid, so its edges are
 //      blocky once enlarged. OpenFreeMap's map tiles (already downloaded for
 //      the place labels) carry the exact water outlines as vector shapes;
-//      parseMvtWater pulls just the "water" layer out of one of those tiles
-//      so the veg layer can be trimmed right at the shoreline.
+//      parseMvtWater (lib/map/mvtWater.js) pulls just the water and wetland
+//      shapes out of one of those tiles so the veg layer can be trimmed right
+//      at the shoreline. It rejects damaged tiles (CWE-125); getVectorWater
+//      then skips trimming for that tile.
 //      Written: 2026-09-28 · Claude Opus 5.5 · requested by David
-// Minimal Mapbox Vector Tile (protobuf) reader. Returns
-// { extent, water, wetland }: the "water" layer's polygons, plus
-// "landcover" polygons of class wetland (marsh, swamp, tidal flats...).
-// Each is a list of features, each feature a list of rings, each ring a
-// flat [x0, y0, x1, y1, ...] array in tile units (0..extent).
-// TODO(demo) Lucas, CS-073: the CWE-125 fix (out-of-bounds read) planned for
-// this function, size checks that reject a cut-off tile, is not written yet.
-// See AGENTS.md, "Before the final demo".
-function parseMvtWater(bytes) {
-  let pos = 0;
-  const varint = () => {
-    let value = 0, shift = 0, byte;
-    do {
-      byte = bytes[pos++];
-      value += (byte & 0x7f) * 2 ** shift;
-      shift += 7;
-    } while (byte & 0x80);
-    return value;
-  };
-  const skip = (wireType) => {
-    if (wireType === 0) varint();
-    else if (wireType === 1) pos += 8;
-    else if (wireType === 2) { const len = varint(); pos += len; }
-    else if (wireType === 5) pos += 4;
-    else throw new Error('bad wire type');
-  };
-  const decoder = new TextDecoder();
-  const zigzag = (n) => (n >>> 1) ^ -(n & 1);
-
-  // Returns { rings, tags } for a polygon feature, else null.
-  function parseFeature(end) {
-    let type = 0, geomStart = -1, geomEnd = -1;
-    const tags = [];
-    while (pos < end) {
-      const tag = varint();
-      const field = tag >>> 3, wireType = tag & 7;
-      if (field === 3 && wireType === 0) type = varint();
-      else if (field === 2 && wireType === 2) { const tagsEnd = varint() + pos; while (pos < tagsEnd) tags.push(varint()); }
-      else if (field === 4 && wireType === 2) { const len = varint(); geomStart = pos; geomEnd = pos + len; pos += len; }
-      else skip(wireType);
-    }
-    if (type !== 3 || geomStart < 0) return null;
-    pos = geomStart;
-    const rings = [];
-    let ring = null, x = 0, y = 0;
-    while (pos < geomEnd) {
-      const cmd = varint();
-      const id = cmd & 7, count = cmd >>> 3;
-      if (id === 1 || id === 2) {
-        for (let k = 0; k < count; k++) {
-          x += zigzag(varint());
-          y += zigzag(varint());
-          if (id === 1) { ring = [x, y]; rings.push(ring); } else if (ring) ring.push(x, y);
-        }
-      }
-    }
-    pos = end;
-    return rings.length ? { rings, tags } : null;
-  }
-
-  const result = { extent: 4096, water: [], wetland: [] };
-  while (pos < bytes.length) {
-    const tag = varint();
-    const field = tag >>> 3, wireType = tag & 7;
-    if (field !== 3 || wireType !== 2) { skip(wireType); continue; }
-    const layerEnd = varint() + pos;
-    let name = '', extent = 4096;
-    const featureRanges = [], keys = [], values = [];
-    while (pos < layerEnd) {
-      const t = varint();
-      const f = t >>> 3, w = t & 7;
-      if (f === 1 && w === 2) { const len = varint(); name = decoder.decode(bytes.subarray(pos, pos + len)); pos += len; }
-      else if (f === 2 && w === 2) { const len = varint(); featureRanges.push(pos, pos + len); pos += len; }
-      else if (f === 3 && w === 2) { const len = varint(); keys.push(decoder.decode(bytes.subarray(pos, pos + len))); pos += len; }
-      else if (f === 4 && w === 2) {
-        const valueEnd = varint() + pos;
-        let value = null;
-        while (pos < valueEnd) {
-          const vt = varint();
-          if (vt >>> 3 === 1 && (vt & 7) === 2) { const len = varint(); value = decoder.decode(bytes.subarray(pos, pos + len)); pos += len; }
-          else skip(vt & 7);
-        }
-        values.push(value);
-      }
-      else if (f === 5 && w === 0) extent = varint();
-      else skip(w);
-    }
-    if (name === 'water' || name === 'landcover') {
-      const classKey = keys.indexOf('class');
-      const target = name === 'water' ? result.water : result.wetland;
-      for (let i = 0; i < featureRanges.length; i += 2) {
-        pos = featureRanges[i];
-        const feature = parseFeature(featureRanges[i + 1]);
-        if (!feature) continue;
-        if (name === 'landcover') {
-          let isWetland = false;
-          for (let k = 0; k < feature.tags.length; k += 2) {
-            if (feature.tags[k] === classKey && values[feature.tags[k + 1]] === 'wetland') isWetland = true;
-          }
-          if (!isWetland) continue;
-        }
-        target.push(feature.rings);
-      }
-      result.extent = extent;
-    }
-    pos = layerEnd;
-  }
-  return result;
-}
+//      Edited:  2026-11-22 · Claude Opus 5.5 · requested by Lucas · reader moved to mvtWater.js
 //#endregion
 
 //#region Satellite imagery: Esri key and Wayback by year
