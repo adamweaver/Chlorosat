@@ -14,12 +14,12 @@ the row to **Done** with the PR number (`main` only takes changes through PRs).
   In sprint views (*Who's doing what* and the [sprint files](scrum/)), ⏸ marks a task that was
   **delayed**: planned for that sprint, not finished, and carried over.
 
-*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06; CS-069 added 2026-12-07.*
+*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06; CS-069 added and CS-044 moved to Done 2026-12-07.*
 
 ## Working now
 
 - Worldwide MapLibre globe.
-- NASA MODIS NDVI for one selected year.
+- NASA MODIS NDVI for one selected year, from 2014 to 2026 (#TBD).
 - Vegetation change between two years (gained / lost greenness) with its own legend (#26).
 - Satellite and street basemaps.
 - Year, opacity and visibility controls.
@@ -78,7 +78,6 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-041 | Download map image / stats | | C | Buttons download the current view and its stats | ○ |
 | CS-042 | Stats for a user-drawn area | Lucas | C | The team's OK for averaging in the browser is recorded (ARCHITECTURE decisions); 3+ corners and **Finish** show the average NDVI of land inside the outline for the year on screen (or "No data"), updating with the year; the year and the water/no-data rule are visible without hovering; the About page, ARCHITECTURE and UML describe the tool, and no doc still says statistics are missing | ◐ Drawing tool and in-browser average work (#21); since #24 (Adam) the average runs through tested `region.js` helpers and the README describes the tool. Not yet: a label visible without hovering, the About page and other docs, the recorded decision |
 | CS-043 | Time-lapse across years | | C | A play button steps through the years automatically | ○ |
-| CS-044 | Longer history (before 2019) | | C | Earlier years appear, with their source labeled | ○ |
 | CS-047 | Change hotspot pins (gained / lost) | | C | Pins come from a real two-year comparison and match the legend | ○ Comparison is on the globe now (#26); pins not started |
 | CS-055 | Colorblind-friendly vegetation colors | Carter | S | The NDVI scale passes a color-blindness check (e.g. no red↔green-only contrast); legend matches | ○ Still red → yellow → green: with red-green color blindness the low and high ends look almost the same |
 | CS-056 | Remove unused loading-badge styles (`.loadingBadge`, `.spinner` in `Globe.module.css`) | David | C | Styles removed; build and phone layout unchanged | ○ Found in #15; still unused |
@@ -105,6 +104,7 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-030 | Place search | David | Typing a place + Enter moves the map there; follows the search service's usage policy (Photon) | #9, #11 |
 | CS-035 | Vegetation opacity slider | David | The slider changes the vegetation layer's opacity right away; the layer loads at the opacity the slider shows (#20 fixed a 70% start) | #9, #20 |
 | CS-038 | Landing page as home page; map at `/map/` behind an "Open map" button | Adam | `/` shows the landing page; `/map/` shows the map; map code only loads on `/map/` | #7 |
+| CS-044 | Longer history (before 2019) | Carter | Earlier years appear, with their source labeled. *Delivered as 2014–2018 from the same NASA MODIS layer (already named in the credit line), with Esri Wayback imagery for each year and a compact year slider (`PointSlider.js`) that fits all 13 years on desktop and phones* | #TBD |
 | CS-048 | Recenter button | David | Returns the globe to its starting view | #9 |
 | CS-049 | UX: first map page UI (glass controls, header, design tokens, CSS Modules) | Lucas | Every planned control laid out and usable by keyboard; header on every page | #4 |
 | CS-050 | Worldwide globe: MapLibre + NASA MODIS NDVI, Esri satellite + Wayback by year, OpenFreeMap map view + labels, phone layout, About page | David | Globe shows NDVI for 2019–2026 worldwide with all controls working on desktop and phone | #9 |
@@ -138,7 +138,7 @@ No longer fits the product since the switch to the NASA-fed globe (#9).
   `minSearchLength.test.mjs`, `searchPlaces.test.mjs`, `buildBoundedRegions.test.mjs` and
   `plotVegetationChange.test.js`. Their GitHub links were handed in for the course code review,
   so renaming or moving them breaks those links.
-- Keep the year list in sync: `MapApp.js` and `plotGivenYear.js` both list 2019–2026.
+- Add a new year in one place: `NDVI_YEARS` in `plotGivenYear.js` (the year slider reads it). Add it only once NASA's mid-August NDVI composite and an Esri Wayback release both exist for that year.
 - Revisit the disabled synthetic-detail path in
   `web/src/lib/map/chlorosatGlobeEngine.js`. Its noise functions are retained
   but inactive (`octaves: 0`, `noiseAmt: 0`) because they created fake

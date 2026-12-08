@@ -28,7 +28,7 @@ Chlorosat shows **how green any place on Earth is**, using NASA satellite vegeta
 ## What works
 
 - Worldwide 3D globe (MapLibre) with no regional limits.
-- **Vegetation (NDVI)** for each year from 2019 to 2026: NASA's MODIS Terra 16-day composite from mid-August, about 250 m per pixel, shown on a continuous low-to-high vegetation color scale. Water is hidden.
+- **Vegetation (NDVI)** for each year from 2014 to 2026: NASA's MODIS Terra 16-day composite from mid-August, about 250 m per pixel, shown on a continuous low-to-high vegetation color scale. Water is hidden.
 - **Satellite view:** Esri World Imagery. For each year it uses the Esri Wayback release closest to mid-August, and the credit line shows when the photos on screen were actually taken.
 - **Map view:** a street map drawn by the app from OpenFreeMap vector tiles (OpenStreetMap data).
 - Place names and borders drawn by the app in both views.
@@ -113,8 +113,9 @@ It prints a `MODULE_TYPELESS_PACKAGE_JSON` warning first; that warning is harmle
 | Test file | What it checks |
 |---|---|
 | [plotGivenYear.test.mjs](web/tests/plotGivenYear.test.mjs) | `plotGivenYear`: a chosen year gives the date of NASA's map for it; years without data give `null` |
-| [selectYear.test.mjs](web/tests/selectYear.test.mjs) | `selectYear`: only years the map offers (2019–2026) are accepted |
+| [selectYear.test.mjs](web/tests/selectYear.test.mjs) | `selectYear`: only years the map offers (2014–2026) are accepted |
 | [plotYearData.test.mjs](web/tests/plotYearData.test.mjs) | `plotYearData`: an accepted year gives its mid-August map date |
+| [pointSlider.test.mjs](web/tests/pointSlider.test.mjs) | `labelledIndexes` and `nearestEnabledIndex`: which years get a label on the year slider, and how the slider skips a year with no data |
 | [searchPlaces.test.mjs](web/tests/searchPlaces.test.mjs) | `searchPlaces`: place search results (a fake search service stands in, so no internet is used) |
 | [minSearchLength.test.mjs](web/tests/minSearchLength.test.mjs) | `minSearchLength`: how many letters to type before a search starts |
 | [buildLabel.test.mjs](web/tests/buildLabel.test.mjs) | `buildLabel`: the text shown for each search result |
@@ -188,7 +189,7 @@ Using AI tools? Follow [AGENTS.md](AGENTS.md) and tag AI-written code with its `
 | `web/src/components/map/` | The globe, its controls and map-specific styles |
 | `web/src/components/home/` | Home page art (satellite, stars) and styles |
 | `web/src/components/Header.js` | Header shown on every page |
-| `web/src/lib/` | MapLibre engine, remote data, colors, labels, year checks, change math and input checks (`map/`); drawn-outline math and its average (`region.js`) |
+| `web/src/lib/` | MapLibre engine, remote data, colors, labels, year checks, year slider rules, change math and input checks (`map/`); drawn-outline math and its average (`region.js`) |
 | `web/src/styles/` | Global design tokens, resets and MapLibre overrides |
 | `web/public/` | Static files copied into the build as-is |
 | `web/tests/` | Unit tests, run with `npm test` (see [Run the unit tests](#run-the-unit-tests)) |
