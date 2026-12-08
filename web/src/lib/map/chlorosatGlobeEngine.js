@@ -2070,8 +2070,14 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
    *               (buildBoundedRegions, containsPoint, calculateRegionStats),
    *               where they are unit tested.
    *      Written: 2026-10-29 · Composer · requested by Lucas
-   *      Edited:  2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver · uses the region.js helpers instead of private copies (same results) */
-  async function averageNdvi(points) {
+   *      Edited:  2026-10-30 · Claude Opus 5.5 · requested by Adam Weaver · uses the region.js helpers instead of private copies (same results)
+   *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · optional `year`
+   *               (e.g. "2022"): averages that year instead of the one on the
+   *               slider, so a region can show both compared years. Null
+   *               for a year with no NASA layer. */
+  async function averageNdvi(points, year = null) {
+    const date = year == null ? NDVI_DATE : plotGivenYear(year);
+    if (!date) return null;
     let region;
     try {
       region = buildBoundedRegions(points);
@@ -2127,7 +2133,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
       for (let tileY = span.y0; tileY <= span.y1; tileY++) {
         let src;
         try {
-          src = await getNdviSource(zoom, xw, tileY);
+          src = await getNdviSource(zoom, xw, tileY, date);
         } catch (err) {
           continue;
         }
@@ -2163,7 +2169,7 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     }
     const stats = calculateRegionStats(samples);
     if (!stats) return null;
-    return { ...stats, year: NDVI_DATE.slice(0, 4) };
+    return { ...stats, year: date.slice(0, 4) };
   }
   //#endregion
 

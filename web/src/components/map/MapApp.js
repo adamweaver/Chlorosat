@@ -36,7 +36,12 @@ import styles from "./Globe.module.css";
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · Year, opacity, Compare years and Draw region moved into one top-left Data menu (DataMenu.js)
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · compare years picked with two dots on the Year timeline; the globe waits for the dots to rest
  *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · both legends kept in one fixed-size box that crossfades between them
+ *      Edited:  2026-12-06 · Claude Opus 5.5 · requested by David · RegionPanel gets the compared years so each region shows both
+ *      Edited:  2026-12-07 · Claude Opus 5.5 · requested by David · on desktop the list of regions shows under the Data menu's header, even with the menu closed
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Carter · the year slider reads NDVI_YEARS instead of its own copy of the list */
+
+// Same as the phone rules in Globe.module.css.
+const PHONE_QUERY = '(max-width: 640px), (max-height: 500px)';
 
 // Vegetation change view. validateYearRange takes numbers; the app stores
 // years as text.
@@ -62,7 +67,18 @@ export default function MapApp() {
   // Draw region tool's state, reported by RegionPanel: whether corners are
   // being placed (keeps the Data menu open) and the average to show in the
   // menu's collapsed row.
-  const [regionStatus, setRegionStatus] = useState({ drawing: false, readout: null });
+  const [regionStatus, setRegionStatus] = useState({ drawing: false, readout: null, count: 0 });
+  // The Data menu's slot under its header (set by DataMenu), where the list
+  // of regions shows on desktop. Phones keep the list under the floating
+  // Add region button, since the Data menu isn't shown there.
+  const [regionSlot, setRegionSlot] = useState(null);
+  const [isDesktop, setIsDesktop] = useState(() => !window.matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE_QUERY);
+    const onChange = () => setIsDesktop(!query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
   // Whether the basemap toggle is popped open (hover) - pushes SideControls'
   // button stack, which David moved to sit right above it, further up so
   // the two don't overlap.
@@ -210,6 +226,8 @@ export default function MapApp() {
         summary={comparing ? `${compareStart}–${compareEnd}` : year}
         readout={regionStatus.readout}
         keepOpen={regionStatus.drawing}
+        pinnedRef={setRegionSlot}
+        pinned={isDesktop && regionStatus.count > 0}
       >
         <YearSelector years={NDVI_YEARS} year={year} availableYears={NDVI_YEARS} onChange={changeYear} range={compareRange} inMenu />
         <div className={`${styles.mapMenuDivider} ${styles.dataMenuDivider}`} />
@@ -234,9 +252,15 @@ export default function MapApp() {
         <div className={styles.dataMenuRegion}>
           <div className={styles.dataMenuSectionTitle}>Region average</div>
           <p className={styles.dataMenuHint}>
-            Press the outline button, click the map to place three or more corners, then Finish.
+            Press Add region and click the map to place corners, then click the first corner or Finish. Up to 5 regions; with Compare years on, each shows both years and the change.
           </p>
-          <RegionPanel engine={engine} mapYear={mapYear} onStatusChange={setRegionStatus} />
+          <RegionPanel
+            engine={engine}
+            mapYear={mapYear}
+            compare={comparing ? { start: compareStart, end: compareEnd } : null}
+            onStatusChange={setRegionStatus}
+            listTarget={isDesktop ? regionSlot : null}
+          />
         </div>
       </DataMenu>
       <SearchBar
