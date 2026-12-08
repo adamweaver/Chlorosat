@@ -77,6 +77,7 @@ classDiagram
     +setOpacity()
     +setVegVisible()
     +setCompare()
+    +averageNdvi()
     +switchBasemap()
     +flyTo()
     +fitToBounds()
@@ -91,6 +92,7 @@ classDiagram
     Legend
     CompareYears
     ChangeLegend
+    RegionPanel
   }
 
   RootLayout --> Home

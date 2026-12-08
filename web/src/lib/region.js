@@ -8,7 +8,7 @@
  *               calculateRegionStats(values) -> { mean, min, max, count } or null
  *               wrapLng / unwrapLng / segmentsCross / newEdgeCrosses /
  *               closingEdgeCrosses / spanTooWide / ringIsSimple / placeCorner:
- *               checks RegionPanel runs while corners are placed or dragged
+ *               checks run while corners are placed or dragged
  *               (see the end of this file)
  *      Context: RegionPanel.js calls buildBoundedRegions when the user presses
  *               Finish; averageNdvi() in map/chlorosatGlobeEngine.js uses all
@@ -152,8 +152,9 @@ export function calculateRegionStats(values) {
  *                 180° of longitude (half the globe), which the date-line
  *                 handling in buildBoundedRegions can't tell apart from a
  *                 small outline across the date line.
- *      Context: RegionPanel.js keeps corners unwrapped (from unwrapLng) while
- *               drawing and wraps them (wrapLng) for buildBoundedRegions.
+ *      Context: useOutlineDrawing.js keeps corners unwrapped (from unwrapLng)
+ *               while drawing; RegionPanel.js wraps them (wrapLng) for
+ *               buildBoundedRegions.
  *               Flat latitude/longitude geometry, like containsPoint.
  *               Tests: tests/outlineChecks.test.mjs.
  *      Written: 2026-12-06 · Claude Opus 5.5 · requested by David */
@@ -247,8 +248,8 @@ export function spanTooWide(points) {
  *                   nearest corners.
  *               Lengths use longitude scaled by cos(latitude), so they're
  *               roughly in proportion on the ground.
- *      Context: RegionPanel.js: clicks use the open-line check; closing the
- *               outline uses closed: true to fit the last corner in if the
+ *      Context: Clicks (useOutlineDrawing.js) use the open-line check; closing
+ *               the outline (RegionPanel.js) uses closed: true to fit the last corner in if the
  *               closing line would cross (the bow tie from the bug report).
  *               Corner longitudes are unwrapped, as from unwrapLng.
  *               Tests: tests/outlineChecks.test.mjs.

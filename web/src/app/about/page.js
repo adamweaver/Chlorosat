@@ -21,7 +21,10 @@ export const metadata = { title: "About · Chlorosat" };
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · "Send feedback" opens the pop-up
  *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · matches the map again: the Data menu,
  *               Compare years as a switch with two dots on the timeline, the
- *               region average, and the Oklahoma start view */
+ *               region average, and the Oklahoma start view
+ *      Edited:  2026-12-08 · Claude Opus 5.5 · requested by Lucas · region average: the
+ *               "Add region" button, closing on the first corner, compared
+ *               years, the card on the map, up to five regions */
 export default function About() {
   // "native": our own /feedback/ page. "form": the Google Form (lib/feedback.js).
   const nativeFeedback = FEEDBACK_MODE === "native";
@@ -88,11 +91,13 @@ export default function About() {
               year.
             </li>
             <li>
-              <strong>Region average:</strong> press the outline button, click
-              the map to place three or more corners, then press{' '}
+              <strong>Region average:</strong> press{' '}
+              <strong>Add region</strong>, click the map to place three or more
+              corners, then click the first corner or press{' '}
               <strong>Finish</strong>. Chlorosat shows the average vegetation
-              inside your outline for the year on screen. Water and spots with
-              no reading are left out.
+              inside your outline for the year on screen (or both years while
+              comparing), in a card above it. Water and spots with no reading
+              are left out. You can keep up to five regions.
             </li>
             <li>
               <strong>Satellite / Map:</strong> switch between satellite photos
@@ -125,7 +130,7 @@ export default function About() {
             <li>
               <strong>On a phone:</strong> there is no Data box. Year,
               opacity and Compare years are in the ☰ menu in the search bar,
-              the outline button sits above the legend, and tapping the ⓘ
+              the Add region button sits above the legend, and tapping the ⓘ
               credit line at the bottom shows the full credits.
             </li>
           </ul>
