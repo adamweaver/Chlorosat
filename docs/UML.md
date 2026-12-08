@@ -17,8 +17,11 @@ flowchart LR
   esri["Esri<br/>imagery + Wayback"]
   vector["OpenFreeMap / OpenMapTiles<br/>map + labels + water"]
   photon["Photon<br/>place search"]
+  feedback["Feedback API<br/>saves messages as files"]
 
   nginx --> static
+  browser -- "feedback form" --> nginx
+  nginx --> feedback
   static --> browser
   browser --> nasa
   browser --> esri
@@ -26,8 +29,9 @@ flowchart LR
   browser --> photon
 ```
 
-nginx serves files only. All remote-data requests and NDVI display processing
-happen in the browser.
+nginx serves files, and passes messages from the feedback form to the small
+feedback API on the same server. All remote-data requests and NDVI display
+processing happen in the browser.
 
 ## Website components
 
@@ -37,6 +41,7 @@ classDiagram
 
   class RootLayout {
     Header
+    FeedbackDialog pop-up
     current route
     PersistentMap
   }
@@ -47,6 +52,10 @@ classDiagram
   }
   class About {
     route /about/
+  }
+  class Feedback {
+    route /feedback/
+    FeedbackForm
   }
   class MapPage {
     route /map/
@@ -86,6 +95,7 @@ classDiagram
 
   RootLayout --> Home
   RootLayout --> About
+  RootLayout --> Feedback
   RootLayout --> MapPage
   RootLayout *-- PersistentMap
   PersistentMap *-- MapApp : dynamic, browser only

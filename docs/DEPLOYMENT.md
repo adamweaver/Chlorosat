@@ -83,8 +83,29 @@ Ruleset `protect main` (Settings → Rules → Rulesets), no bypass list:
 - Required status checks: **`pipeline`** + **`web`** (the job names in `ci.yml`).
 - ⚠ Because those checks are required, **`ci.yml` must not use a workflow-level `paths:` filter** (CS-024). A workflow that never runs leaves the checks stuck at "Expected — Waiting" and blocks the merge. Skip per job instead (e.g. `dorny/paths-filter` + `if:`); a skipped job counts as passed.
 
+## Feedback API (`server/feedback/`)
+The feedback form (the pop-up on every page and the `/feedback/` page) posts to a small Node API that saves each message as a file ([ARCHITECTURE.md → Feedback API](ARCHITECTURE.md#feedback-api)).
+
+- **Installed and updated by hand by the maintainer (Adam).** The GitHub deploy still only copies `web/out/`; it can't install or restart anything. A change to `server/feedback/` is not live until Adam copies it to the server.
+- The files in `deploy/` for it (`chlorosat-feedback.service`, `chlorosat-feedback-limit.conf`, and the `/api/feedback` locations in `chlorosat.nginx.conf`) are copies. The live ones are kept on the server, outside the repo.
+- Feedback is read by the maintainer, who is alerted by their own uptime monitor and passes the responses on to the team. The repo has no notification code.
+- The API needs no secrets, so there is no env file.
+
+**Run it locally** (two terminals, from the repo root; needs Node 22 or newer):
+```bash
+# Terminal 1: the API, saving into a temporary folder
+FEEDBACK_DIR=/tmp/fb FEEDBACK_ALLOW_ORIGIN=http://localhost:3000 node server/feedback/server.js
+# Terminal 2: the site, told where the API is
+cd web && NEXT_PUBLIC_FEEDBACK_API=http://localhost:3100/api/feedback npm run dev
+```
+`FEEDBACK_ALLOW_ORIGIN` is for local development only: it lets the dev site on port 3000 call the API on port 3100. It is never set on the server.
+
+**Tests:** `cd server/feedback && npm test` (nothing to install). CI runs them in the `web` job.
+
 ## Rollback
 Re-run the deploy workflow for an older commit, or check out the old commit and run `deploy/deploy.sh` (Adam).
+
+Feedback only: set `FEEDBACK_MODE` to `"form"` in `web/src/lib/feedback.js` and merge. The header and About page then link to the Google Form again, and the pop-up is no longer part of the site.
 
 ## Security
 The repo is **public** (professor's request; see [ARCHITECTURE.md → Decisions](ARCHITECTURE.md#decisions)). Anything committed (files, history, commit messages, PR text, Actions logs) is public and effectively permanent. Rules for agents are summarized in [AGENTS.md](../AGENTS.md#security--secrets).
@@ -104,7 +125,7 @@ The repo is **public** (professor's request; see [ARCHITECTURE.md → Decisions]
 - Before committing server files (e.g. the nginx config from the VPS), remove IP addresses (`listen <ip>:443`, IPs in `server_name`, `allow`/`deny` lines).
 - Workflows: least privilege (`permissions: contents: read`), no `pull_request_target`, never print secrets, no `set -x` / `-v` on ssh/rsync, never `StrictHostKeyChecking=no`. GitHub masks secrets as `***`, but verbose output can leak details around them.
 - Screenshots and chat messages count too: crop out terminals that show the IP.
-- Chlorosat runs **no app code** on the VPS, just static files served by nginx. That keeps the risk to the personal site small.
+- The only app code Chlorosat runs on the VPS is the small feedback API (`server/feedback/`). It listens on `127.0.0.1` only, runs as its own locked-down user (`deploy/chlorosat-feedback.service`), needs no secrets and makes no outgoing connections. Everything else is static files served by nginx. That keeps the risk to the personal site small.
 
 **Repo settings (Adam)**
 - [x] Branch protection on `main` (above).
