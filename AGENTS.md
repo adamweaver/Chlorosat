@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for AI Agents
 
-Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It shows one selected year, or the vegetation change between two selected years; statistics, visible-light detection, and pipeline-fed layers are not implemented.
+Chlorosat shows NASA MODIS NDVI on a worldwide MapLibre globe with satellite and street basemaps. It shows one selected year, the vegetation change between two selected years, or the average NDVI inside an outline the user draws; other statistics, visible-light detection, and pipeline-fed layers are not implemented. The map opens on Oklahoma (`web/src/lib/map/oklahoma.js`).
 `pipeline/` is a future offline processing package and is not used by the live website. Audience: policymakers, environmental activists and scientists, homebuyers (mostly non-technical).
 Team: Group E, CS3203-001 (Adam, Carter, David, Kevin, Lucas). Students using AI **to learn**, not to replace learning.
 

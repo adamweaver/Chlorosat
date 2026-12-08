@@ -14,18 +14,19 @@ the row to **Done** with the PR number (`main` only takes changes through PRs).
   In sprint views (*Who's doing what* and the [sprint files](scrum/)), ⏸ marks a task that was
   **delayed**: planned for that sprint, not finished, and carried over.
 
-*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06; CS-069 added 2026-12-07.*
+*Last updated 2026-10-30 (Sprint 5, day 3). CS-023, CS-047 and CS-061 rows updated 2026-12-06. On 2026-12-07: CS-069 done and "Working now" brought up to date.*
 
 ## Working now
 
 - Worldwide MapLibre globe.
 - NASA MODIS NDVI for one selected year.
-- Vegetation change between two years (gained / lost greenness) with its own legend (#26).
+- Vegetation change between two years (gained / lost greenness) with its own legend (#26). Lakes and seas are left clear.
+- Opens on Oklahoma and its neighbours, with Oklahoma's border drawn a little thicker and its tiles downloaded first.
 - Satellite and street basemaps.
-- Year, opacity and visibility controls.
+- Year, opacity, visibility, Compare years and the region tool in one **Data** menu (#33).
 - Search, geolocation, zoom, recenter and compass controls.
 - Average vegetation (NDVI) inside an outline you draw on the globe, for the year on screen (#21).
-- Home, About and Feedback pages.
+- Home, About and Feedback pages; the feedback form opens as a pop-up and saves to our own small API (#34).
 - Web unit tests (`npm test`) plus the pipeline tests, run by CI on every PR (#22, #24).
 - Static build, CI and automatic deployment.
 
@@ -89,7 +90,6 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-065 | Region average follows the map's data rules | Lucas | S | Outlines over city no-data areas, failed NASA tiles or very large areas give a value consistent with the map, or the readout says what was left out; gap-filled pixels are left out or disclosed | ○ Found reviewing #21: the average skips no-data pixels the map paints as bare, keeps negative NDVI the map paints as 0, includes gap-filled pixels and silently skips failed tiles |
 | CS-066 | Aquatic (algae / chlorophyll) layer | David | C | The team decides on the new data source ([decision gate](#decision-gates)). If kept: a PR from an up-to-date branch passes CI and the layer names its source and resolution. If dropped: the branch is deleted | ○ Needs a team decision. Draft branch `feature/algae-bloom` (Oct 14), no PR, behind `main` |
 | CS-067 | Repo docs match the repo after #18–#24 | Carter | S | The AGENTS.md repo map lists `web/tests/` and AGENTS.md no longer calls every sprint file historical; SETUP.md and `web/package.json` give the real Node.js minimum (22.13); ARCHITECTURE and UML mention the year check (`plotGivenYear`) and the unit tests | ○ |
-| CS-069 | Native feedback page | Adam | S | The feedback form (a pop-up opened from the header and About page, and the `/feedback/` page) saves a message through the API in `server/feedback/` and shows a confirmation; the API's checks and limits are unit tested and run in CI; setting `FEEDBACK_MODE` to `"form"` brings the Google Form back; ARCHITECTURE and DEPLOYMENT describe it | ◐ Page, pop-up, API, tests and docs written (Dec 7). Live once Adam has installed the API on the server and the PR is merged |
 
 ## Done
 | ID | Task | Owner | Done when | PR |
@@ -117,6 +117,7 @@ Owners of CS-033, CS-034, CS-036, CS-055, CS-056, CS-063, CS-064, CS-065 and CS-
 | CS-061 | Course unit tests: vegetation change (`selectYearRange`, `calculateDataChange`, `plotDataChange`) | Adam | All three exist in `vegetationChange.js`, each tested (correct, incorrect, boundary, edge); `npm test` passes. First versions; the globe's change layer uses them since #26. David committed the first `calculateDataChange` test cases | #18, #24 |
 | CS-062 | CI runs the web unit tests | Adam | The `web` job in `ci.yml` runs `npm test`, so a failing unit test fails the required `web` check and blocks the merge; job names unchanged, no workflow-level `paths:` | #24 |
 | CS-068 | Backlog, Sprint 4–5 plans and README up to date for the course code review | Adam | Backlog and sprint files match the merged work (#16–#23); a new student can clone, install and run the tests from the README alone | #24 |
+| CS-069 | Native feedback page | Adam | The feedback form (a pop-up opened from the header and About page, and the `/feedback/` page) saves a message through the API in `server/feedback/` and shows a confirmation; the API's checks and limits are unit tested and run in CI; `FEEDBACK_MODE` set to `"form"` brings the Google Form back. The contact line must be an email address since #35 | #34, #35 |
 
 ## Retired
 No longer fits the product since the switch to the NASA-fed globe (#9).
