@@ -24,7 +24,7 @@ import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
 import { plotGivenYear } from './plotGivenYear';
-import { selectYearRange, calculateDataChange, plotDataChange } from './vegetationChange';
+import { selectYearRange, calculateDataChange, removeWater, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
 
 // [AI] The .js copy, not the .mjs original: some servers (including ours at
@@ -1531,16 +1531,22 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
    *      Does:    (z, x, y, startYear, endYear) -> an ImageBitmap with orange
    *               (lost), teal (gained) and see-through pixels, or null when
    *               NASA's data for either year can't be read as NDVI numbers.
-   *               Loads both years' NDVI, then calculates the change
-   *               (calculateDataChange) and colors it (plotDataChange).
+   *               Loads both years' NDVI and the tile's water outlines,
+   *               then calculates the change (calculateDataChange), leaves
+   *               out lakes and seas (removeWater) and colors what is left
+   *               (plotDataChange).
    *      Context: The math and colors live in ./vegetationChange.js, where
    *               they are unit tested; this function only loads and draws.
    *               Each year's tile is downloaded once (see fetchNasaTile).
-   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver */
+   *      Written: 2026-12-06 · Claude Fable 5.2 · requested by Adam Weaver
+   *      Edited:  2026-12-07 · Claude Fable 5.2 · requested by Adam Weaver · water is left out (the Great Lakes were covered in colored squares) */
   async function buildChangeTileBitmap(z, x, y, startYear, endYear) {
-    const [start, end] = await Promise.all([
+    // The water mask is the same one the one-year layer uses. If it can't be
+    // loaded it is null, and the tile is drawn without it.
+    const [start, end, waterMask] = await Promise.all([
       getNdviSource(z, x, y, plotGivenYear(startYear)),
-      getNdviSource(z, x, y, plotGivenYear(endYear))
+      getNdviSource(z, x, y, plotGivenYear(endYear)),
+      getVectorWaterMask(z, x, y).catch(() => null)
     ]);
     // kind 'bitmap' means NASA's legend couldn't be read, so there are colors
     // but no NDVI numbers to subtract.
@@ -1550,11 +1556,14 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
     const change = calculateDataChange(start.vals, end.vals);
     if (!change) return null;
 
-    // Step 2: change numbers -> orange, teal or see-through pixels.
-    const pixels = plotDataChange(change);
+    // Step 2: leave out lakes and seas. NASA's readings over water are noise.
+    const landChange = waterMask ? removeWater(change, waterMask) : change;
+
+    // Step 3: change numbers -> orange, teal or see-through pixels.
+    const pixels = plotDataChange(landChange);
     if (!pixels) return null;
 
-    // Step 3: pixels -> an image MapLibre can draw (NASA tiles are 256x256).
+    // Step 4: pixels -> an image MapLibre can draw (NASA tiles are 256x256).
     return createImageBitmap(new ImageData(pixels, 256, 256));
   }
 
