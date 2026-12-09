@@ -129,6 +129,9 @@ It prints a `MODULE_TYPELESS_PACKAGE_JSON` warning first; that warning is harmle
 | [selectYearRange.test.mjs](web/tests/selectYearRange.test.mjs) | `selectYearRange`: which two years a comparison may use |
 | [plotDataChange.test.mjs](web/tests/plotDataChange.test.mjs) | `plotDataChange`, `changeClass` and `removeWater`: vegetation change turned into colored pixels, with lakes and seas left out |
 | [inputValidation.test.mjs](web/tests/inputValidation.test.mjs) | `validateYearRange` and `isValidNdviGrid`: the input checks for comparing two years ([CWE-20](https://cwe.mitre.org/data/definitions/20.html), improper input validation) |
+| [imageryCredit.test.mjs](web/tests/imageryCredit.test.mjs) | `escapeHtml` and `buildCreditHtml`: text placed in the map's credit line can't become HTML ([CWE-79](https://cwe.mitre.org/data/definitions/79.html), cross-site scripting) |
+| [searchPlacesXss.test.mjs](web/tests/searchPlacesXss.test.mjs) | HTML inside a place name or typed search text stays plain text when a search result is shown (CWE-79) |
+| [unsafeHtmlSinks.test.mjs](web/tests/unsafeHtmlSinks.test.mjs) | Fails if `web/src` starts using a call that turns text into live HTML, such as `innerHTML` or `dangerouslySetInnerHTML` (CWE-79) |
 | [oklahoma.test.mjs](web/tests/oklahoma.test.mjs) | The Oklahoma settings: the start view shows all of Oklahoma and reaches past it on every side, and the border outline is a closed line |
 | [feedback.test.mjs](web/tests/feedback.test.mjs) | `feedbackHref`, `pageFromPath`, `pageFromQuery` and `sendFeedback`: the Feedback link's address, the page a visitor is on or came from, and sending the form (a fake `fetch` stands in, so no internet is used). Also checks that the form's limits and choices match the API's |
 
@@ -198,6 +201,7 @@ Using AI tools? Follow [AGENTS.md](AGENTS.md) and tag AI-written code with its `
 | `web/src/styles/` | Global design tokens, resets and MapLibre overrides |
 | `web/public/` | Static files copied into the build as-is |
 | `web/tests/` | Unit tests, run with `npm test` (see [Run the unit tests](#run-the-unit-tests)) |
+| `web/examples/` | A short script that shows why text React escapes is safe from cross-site scripting (in `web/`: `node examples/xss-example.mjs`) |
 | `web/scripts/` | Copies MapLibre's worker files into `web/public/` before `npm run dev` and `npm run build` |
 | `web/src/fonts/` | The Outfit font file and its license |
 | `server/feedback/` | Small API that saves feedback form messages as files, with its own tests (installed on the server by Adam) |

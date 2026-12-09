@@ -24,6 +24,7 @@ import * as maplibregl from 'maplibre-gl';
 import { HEAT_RED, HEAT_YELLOW, HEAT_GREEN, HEAT_DARK_GREEN } from './heatColors';
 import { REF_SOURCE_ID, REF_SOURCE, REF_EXTRA_SOURCE_ID, REF_EXTRA_SOURCE, REF_GLYPHS, REF_LAYERS, REF_LAYER_IDS, registerCityDot } from './referenceLabels';
 import { plotGivenYear, NDVI_YEARS } from './plotGivenYear';
+import { buildCreditHtml } from './imageryCredit';
 import { START_VIEW_BOUNDS, OKLAHOMA_BOUNDS, OKLAHOMA_BORDER_SOURCE_ID, OKLAHOMA_BORDER_SOURCE } from './oklahoma';
 import { selectYearRange, calculateDataChange, removeWater, plotDataChange } from './vegetationChange';
 import { buildBoundedRegions, containsPoint, calculateRegionStats } from '../region';
@@ -1764,19 +1765,20 @@ export function createChlorosatGlobe({ container, onLoadingChange, onChangeTiles
   // [AI] Shortened for the Google-Maps-style corner strip (David asked, 2026-09-29);
   //      every required credit is still named.
   const DEFAULT_IMAGERY_CREDIT = 'Imagery © Esri, Maxar, Earthstar Geographics';
-  const OTHER_CREDITS = ' | © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors | NDVI: NASA MODIS';
   let attributionControl = null;
   let imageryCredit = null;
   // text === null -> Map view: no Esri imagery on screen, so no Esri credit.
+  // [AI] CWE-79: MapLibre shows customAttribution as HTML, and `text` is built
+  //      from Esri's metadata, so buildCreditHtml escapes it before it is
+  //      joined to the fixed credits (lib/map/imageryCredit.js).
+  //      Edited: 2026-12-08 · Claude Fable 5.2 · requested by Carter
   function setImageryCredit(text) {
     if (text === imageryCredit) return;
     imageryCredit = text;
     if (attributionControl) map.removeControl(attributionControl);
     attributionControl = new maplibregl.AttributionControl({
       compact: false,
-      customAttribution: text === null
-        ? '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors | NDVI: NASA MODIS'
-        : text + ' | Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>' + OTHER_CREDITS
+      customAttribution: buildCreditHtml(text)
     });
     map.addControl(attributionControl);
   }

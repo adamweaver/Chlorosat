@@ -64,9 +64,26 @@ performs all map-specific work:
 - Averages the NDVI inside an outline the user draws (`averageNdvi`, see
   [Region average](#region-average-drawn-outlines)).
 - Supplies search, movement, geolocation and basemap methods to the UI.
+- Builds the credit line in the map's corner, escaping the imagery part
+  first (see the design choice below).
 
 “Satellite” and “Map” are two basemap presentations on the same MapLibre
 instance. Both remain global and both can show the same NDVI overlay.
+
+Design choice:
+
+- **Output escaping (CWE-79, cross-site scripting):** the credit line is the
+  only place the site joins outside data into an HTML string. The pages show
+  text as text (React does that), but MapLibre shows its credit as HTML, and
+  the imagery part of it is built from Esri's metadata. `buildCreditHtml`
+  (`lib/map/imageryCredit.js`) escapes that text (`& < > " '`) before adding
+  the fixed credits, so a tag inside it is shown as plain text and never
+  runs. The engine still only passes on a four-digit year and one of six
+  fixed supplier names; escaping is the second layer, in case a later edit
+  passes Esri's own text through. Two guards keep new HTML-building code
+  out: the lint rule `react/no-danger` (`web/eslint.config.mjs`) rejects
+  `dangerouslySetInnerHTML`, and `tests/unsafeHtmlSinks.test.mjs` fails if
+  `web/src` uses calls such as `innerHTML` or `document.write`.
 
 ## Vegetation change (compare two years)
 

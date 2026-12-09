@@ -26,7 +26,7 @@ Each member shows **one** working feature with its commit history, unit tests, s
 
 | Who | Feature | Still open on Dec 7 |
 |---|---|---|
-| Carter | Year slider (`plotGivenYear.js`) | CWE-79 work (lint rule, tests, example) is on branch `fix/cwe-79-xss`, not merged, last changed Nov 22. Update it from `main` and open a PR. |
+| Carter | Year slider (`plotGivenYear.js`) | Nothing open. The CWE-79 work (credit-line escaping, lint rule, tests, example) is merged (CS-070). |
 | David | Globe engine and place search | The 300 ms search delay (CWE-770) is on `main` in `SearchBar.js` but no comment names the CWE. Branches `feature/region-tools` and `feature/region-names` are not merged: decide by Tuesday whether they go in. |
 | Kevin | Search (`geocode.js`) | The alias-lookup warning (CWE-390) is on `main` but no comment names the CWE, and it logs `err`, which is not defined there (the `.catch` takes no argument). CS-058: his own `buildLabel` tests. |
 | Lucas | Region average (`lib/region.js`, `RegionPanel.js`) | CS-060: his own tests for `calculateRegionStats` (his `buildBoundedRegions` tests are merged; the current `calculateRegionStats` tests are starters committed by Adam). |
