@@ -218,7 +218,7 @@ function fixBrokenName(feature) {
     const name = regionNames.of(String(p.countrycode).toUpperCase());
     if (name && name.length > 1) return { ...feature, properties: { ...p, name } };
   } catch (err) {
-    // Older browser without Intl.DisplayNames: fall back to Photon's country field.
+    console.warn("Older browser without Intl.DisplayNames: fall back to Photon's country field.");
   }
   return p.country && p.country.length > 1
     ? { ...feature, properties: { ...p, name: p.country } }
