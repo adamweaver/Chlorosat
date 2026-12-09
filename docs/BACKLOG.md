@@ -20,7 +20,7 @@ the row to **Done** with the PR number (`main` only takes changes through PRs).
 ## Working now
 
 - Worldwide MapLibre globe.
-- NASA MODIS NDVI for one selected year, from 2014 to 2026 (#TBD).
+- NASA MODIS NDVI for one selected year, from 2014 to 2026 (#37).
 - Vegetation change between two years (gained / lost greenness) with its own legend (#26).
 - NASA MODIS NDVI for one selected year.
 - Vegetation change between two years (gained / lost greenness) with its own legend (#26). Lakes and seas are left clear.
@@ -99,7 +99,7 @@ One per member, for the final demo on Dec 9. Status checked against `main` on De
 
 | ID | Task | Owner | Pri | Done when | Status |
 |---|---|---|---|---|---|
-| CS-070 | CWE-79 (cross-site scripting): lint rule, tests and example | Carter | M | Branch `fix/cwe-79-xss` is updated from `main`, passes CI and is merged | ○ Branch has 4 commits from Nov 22; not merged |
+| CS-070 | CWE-79 (cross-site scripting): escape the map's credit line; lint rule, tests and example | Carter | M | Branch `fix/cwe-79-xss` is updated from `main`, passes CI and is merged | ✅ Dec 8, merged from `fix/cwe-79-credit-line` (a fresh branch from `main` with the 4 commits from `fix/cwe-79-xss` copied onto it): the credit line's outside text is escaped (`lib/map/imageryCredit.js`) with unit tests, plus the lint rule, the two guard tests and the example |
 | CS-071 | CWE-390 (error detected without action): warn when a search alias lookup fails | Kevin | M | The warning in `geocode.js` names the CWE in a comment, logs the real error, and has a unit test | ◐ Warning merged (#32). No comment names the CWE; `err` is not defined where it is logged (the `.catch` takes no argument) |
 | CS-072 | CWE-770 (no limits or throttling): wait for a pause in typing before searching | David | M | The 300 ms delay in `SearchBar.js` names the CWE in a comment | ◐ Delay on `main`; no comment names the CWE |
 | CS-073 | CWE-125 (out-of-bounds read): size checks in `parseMvtWater` | Lucas | M | The checks are merged with a unit test for a cut-off tile | ○ Not in any branch yet |
@@ -118,7 +118,7 @@ One per member, for the final demo on Dec 9. Status checked against `main` on De
 | CS-030 | Place search | David | Typing a place + Enter moves the map there; follows the search service's usage policy (Photon) | #9, #11 |
 | CS-035 | Vegetation opacity slider | David | The slider changes the vegetation layer's opacity right away; the layer loads at the opacity the slider shows (#20 fixed a 70% start) | #9, #20 |
 | CS-038 | Landing page as home page; map at `/map/` behind an "Open map" button | Adam | `/` shows the landing page; `/map/` shows the map; map code only loads on `/map/` | #7 |
-| CS-044 | Longer history (before 2019) | Carter | Earlier years appear, with their source labeled. *Delivered as 2014–2018 from the same NASA MODIS layer (already named in the credit line), with Esri Wayback imagery for each year and a compact year slider (`PointSlider.js`) that fits all 13 years on desktop and phones* | #TBD |
+| CS-044 | Longer history (before 2019) | Carter | Earlier years appear, with their source labeled. *Delivered as 2014–2018 from the same NASA MODIS layer (already named in the credit line), with Esri Wayback imagery for each year and a compact year slider (`PointSlider.js`) that fits all 13 years on desktop and phones* | #37 |
 | CS-048 | Recenter button | David | Returns the globe to its starting view | #9 |
 | CS-049 | UX: first map page UI (glass controls, header, design tokens, CSS Modules) | Lucas | Every planned control laid out and usable by keyboard; header on every page | #4 |
 | CS-050 | Worldwide globe: MapLibre + NASA MODIS NDVI, Esri satellite + Wayback by year, OpenFreeMap map view + labels, phone layout, About page | David | Globe shows NDVI for 2019–2026 worldwide with all controls working on desktop and phone | #9 |
